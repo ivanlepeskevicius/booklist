@@ -9,8 +9,8 @@ struct AppSettingsView: View {
     @State private var newTagName = ""
     @AppStorage("cardFontDesign")  private var cardFontDesign  = "system"
     @AppStorage("cardFontName")    private var cardFontName    = ""
-    @AppStorage("cardTitleSize")   private var cardTitleSize   = 14.0
-    @AppStorage("cardNoteSize")    private var cardNoteSize    = 12.0
+    @AppStorage("cardTitleSize")   private var cardTitleSize   = 12.0
+    @AppStorage("cardNoteSize")    private var cardNoteSize    = 14.0
     @AppStorage("cardSizeScale")   private var cardSizeScale   = 1.0
     @AppStorage("appearanceMode")     private var appearanceMode     = "system"
     @AppStorage("showInDock")         private var showInDock         = false

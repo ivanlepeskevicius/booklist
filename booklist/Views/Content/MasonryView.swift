@@ -23,8 +23,8 @@ struct MasonryView: View {
     @AppStorage("cardSizeScale") private var cardSizeScale = 1.0
     @AppStorage("showTitleOnCards") private var showTitleOnCards = true
     @AppStorage("showDateOnCards")  private var showDateOnCards  = true
-    @AppStorage("cardTitleSize")    private var cardTitleSize    = 14.0
-    @AppStorage("cardNoteSize")     private var cardNoteSize     = 12.0
+    @AppStorage("cardTitleSize")    private var cardTitleSize    = 12.0
+    @AppStorage("cardNoteSize")     private var cardNoteSize     = 14.0
     @State private var anchorID: UUID?
     /// The card arrow keys move from — the last one clicked or reached by keyboard.
     /// Separate from `anchorID` so Shift+arrow can grow the selection while the anchor stays put.
@@ -96,7 +96,7 @@ struct MasonryView: View {
                 imageAspect: bookmark.selectedImageURL.flatMap { ImageStore.knownAspectRatio(of: $0) },
                 hasImage: bookmark.selectedImageURL != nil,
                 title: showTitleOnCards ? bookmark.title : nil, titleSize: cardTitleSize,
-                note: bookmark.itemType == .bookmark ? bookmark.note : nil, noteSize: cardNoteSize,
+                note: bookmark.note, noteSize: cardNoteSize,
                 showsDate: showDateOnCards
             )
         }
@@ -395,14 +395,20 @@ nonisolated struct MasonryLayout {
 /// goes in, not the card's real size.
 nonisolated enum MasonryEstimate {
     static let defaultImageAspect: CGFloat = 4.0 / 3.0
+    /// Extra height above a note that follows the title: the divider between them (1 pt,
+    /// 3 pt padding each side) plus one more stack spacing (5 pt).
+    static let titleNoteGap: CGFloat = 12
 
     static func cardHeight(width: CGFloat, imageAspect: CGFloat?, hasImage: Bool,
                            title: String?, titleSize: Double, note: String?, noteSize: Double,
                            showsDate: Bool) -> CGFloat {
         let image = hasImage ? min(500, width / max(0.1, imageAspect ?? defaultImageAspect)) : 100
         var lines: [CGFloat] = []
-        if let title, !title.isEmpty { lines.append(textHeight(title, width: width - 20, fontSize: titleSize, maxLines: 2)) }
-        if let note, !note.isEmpty { lines.append(textHeight(note, width: width - 20, fontSize: noteSize, maxLines: 5)) }
+        let hasTitle = title.map { !$0.isEmpty } ?? false
+        if let title, hasTitle { lines.append(textHeight(title, width: width - 20, fontSize: titleSize, maxLines: 2)) }
+        if let note, !note.isEmpty {
+            lines.append(textHeight(note, width: width - 20, fontSize: noteSize, maxLines: 5) + (hasTitle ? titleNoteGap : 0))
+        }
         if showsDate { lines.append(13) }
         guard !lines.isEmpty else { return image }
         return image + 20 + lines.reduce(0, +) + CGFloat(lines.count - 1) * 5

@@ -1,0 +1,164 @@
+import SwiftUI
+
+/// Tag chips above the content. Collapsed (the default) it's one scrolling row of the tags used in
+/// the current view. Expanded it wraps and also lists every other tag below a divider, so the user
+/// can see which tags exist without opening an editor.
+struct TagFilterBar: View {
+    /// Tags on items in the current view (plus any still selected) — these filter.
+    let used: [Tag]
+    /// All other tags. Shown for reference only: filtering by them would always show nothing.
+    let unused: [Tag]
+    @Binding var selectedTagIDs: Set<UUID>
+
+    @State private var isExpanded = false
+
+    /// Tags on items in the view, or still selected (so a selected chip can always be turned off),
+    /// filter; the rest are listed for reference. Both keep `tags`' order.
+    static func split(_ tags: [Tag], usedIn scopedTagIDs: Set<UUID>,
+                      selected: Set<UUID>) -> (used: [Tag], unused: [Tag]) {
+        var used: [Tag] = [], unused: [Tag] = []
+        for tag in tags {
+            if scopedTagIDs.contains(tag.id) || selected.contains(tag.id) { used.append(tag) } else { unused.append(tag) }
+        }
+        return (used, unused)
+    }
+
+    var body: some View {
+        Group {
+            if isExpanded {
+                // Grows with the tags up to a limit, then scrolls.
+                ViewThatFits(in: .vertical) {
+                    expandedContent
+                    ScrollView { expandedContent }.frame(height: 180)
+                }
+            } else {
+                collapsedContent
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 7)
+    }
+
+    private var collapsedContent: some View {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    if used.isEmpty {
+                        Text("No tags in this view")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                    ForEach(used) { filterChip($0) }
+                }
+            }
+            if !unused.isEmpty { toggleButton }
+        }
+    }
+
+    private var expandedContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                if used.isEmpty {
+                    Text("No tags in this view")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    FlowLayout(spacing: 6) { ForEach(used) { filterChip($0) } }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                toggleButton
+            }
+            Divider()
+            Text("Other tags")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+            FlowLayout(spacing: 6) { ForEach(unused) { referenceChip($0) } }
+        }
+    }
+
+    private var toggleButton: some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() }
+        } label: {
+            HStack(spacing: 3) {
+                Text(isExpanded ? "Less" : "All tags")
+                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(isExpanded ? "Show only the tags used here" : "Show all \(used.count + unused.count) tags")
+    }
+
+    private func filterChip(_ tag: Tag) -> some View {
+        let isSelected = selectedTagIDs.contains(tag.id)
+        return Button {
+            if isSelected { selectedTagIDs.remove(tag.id) }
+            else { selectedTagIDs.insert(tag.id) }
+        } label: {
+            Text("#\(tag.name)")
+                .font(.caption)
+                .fontWeight(isSelected ? .semibold : .regular)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(
+                    isSelected
+                        ? Color(hex: tag.color)
+                        : Color(hex: tag.color).opacity(0.12),
+                    in: Capsule()
+                )
+                .foregroundStyle(isSelected ? .white : Color(hex: tag.color))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Outlined and muted: visibly a tag, but clearly not one that filters this view.
+    private func referenceChip(_ tag: Tag) -> some View {
+        Text("#\(tag.name)")
+            .font(.caption)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .overlay(Capsule().strokeBorder(Color(hex: tag.color).opacity(0.35)))
+            .foregroundStyle(Color(hex: tag.color).opacity(0.75))
+            .help("No items here have this tag")
+    }
+}
+
+/// Lays subviews out left to right, wrapping onto a new line when the width runs out.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(for: subviews, width: proposal.width ?? .infinity)
+        let width = frames.map(\.maxX).max() ?? 0
+        return CGSize(width: proposal.width ?? width, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(for: subviews, width: bounds.width)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(for subviews: Subviews, width: CGFloat) -> [CGRect] {
+        var frames: [CGRect] = []
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return frames
+    }
+}

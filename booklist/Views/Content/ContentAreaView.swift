@@ -190,14 +190,13 @@ struct ContentAreaView: View {
         // Filtering + sorting is computed once per render and shared below,
         // rather than re-running for every place that needs the list.
         let (bookmarks, scopedTagIDs) = displayed()
-        // Only offer tags that exist in this view (plus any still selected), so no chip leads nowhere.
-        let visibleTags = allTags.filter { scopedTagIDs.contains($0.id) || selectedTagIDs.contains($0.id) }
+        let tags = TagFilterBar.split(allTags, usedIn: scopedTagIDs, selected: selectedTagIDs)
 
         HStack(spacing: 0) {
             // Main content area
             VStack(spacing: 0) {
-                if !visibleTags.isEmpty {
-                    tagFilterBar(tags: visibleTags)
+                if !allTags.isEmpty {
+                    TagFilterBar(used: tags.used, unused: tags.unused, selectedTagIDs: $selectedTagIDs)
                     Divider()
                 }
                 content(for: bookmarks)
@@ -511,38 +510,6 @@ struct ContentAreaView: View {
                     }
                 )
             }
-        }
-    }
-
-    // MARK: - Tag filter bar
-
-    private func tagFilterBar(tags: [Tag]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(tags) { tag in
-                    let isSelected = selectedTagIDs.contains(tag.id)
-                    Button {
-                        if isSelected { selectedTagIDs.remove(tag.id) }
-                        else { selectedTagIDs.insert(tag.id) }
-                    } label: {
-                        Text("#\(tag.name)")
-                            .font(.caption)
-                            .fontWeight(isSelected ? .semibold : .regular)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(
-                                isSelected
-                                    ? Color(hex: tag.color)
-                                    : Color(hex: tag.color).opacity(0.12),
-                                in: Capsule()
-                            )
-                            .foregroundStyle(isSelected ? .white : Color(hex: tag.color))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 7)
         }
     }
 

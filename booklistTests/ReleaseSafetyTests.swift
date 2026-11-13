@@ -1,6 +1,8 @@
 import Foundation
 import Security
+import SQLite3
 import SwiftData
+import SwiftUI
 import Testing
 @testable import booklist
 
@@ -80,5 +82,47 @@ struct ReleaseSafetyTests {
         context.insert(Bookmark(title: "Added after update", url: "https://new.example"))
         try context.save()
         #expect(try context.fetchCount(FetchDescriptor<Bookmark>()) == 41)
+    }
+
+    @Test("Every note, title, URL, price and description from 1.2 is byte-for-byte the same after the update, and opening it in the editor adds nothing")
+    func textFrom1_2Unchanged() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fixture-1.2-text-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let storeURL = folder.appendingPathComponent("default.store")
+        try LibraryFixture_1_2.storeData.write(to: storeURL)
+
+        // Read the 1.2 values straight from a copy of the file (the store SwiftData opens stays untouched).
+        let rawURL = folder.appendingPathComponent("raw.sqlite")
+        try LibraryFixture_1_2.storeData.write(to: rawURL)
+        var raw: [String: [String?]] = [:]
+        var db: OpaquePointer?
+        try #require(sqlite3_open_v2(rawURL.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
+        var statement: OpaquePointer?
+        try #require(sqlite3_prepare_v2(db, "SELECT ZTITLE, ZURL, ZNOTE, ZPRICE, ZPAGEDESCRIPTION FROM ZBOOKMARK", -1, &statement, nil) == SQLITE_OK)
+        while sqlite3_step(statement) == SQLITE_ROW {
+            let columns = (0..<5).map { index in sqlite3_column_text(statement, Int32(index)).map { String(cString: $0) } }
+            raw[columns[0] ?? ""] = columns
+        }
+        sqlite3_finalize(statement)
+        sqlite3_close(db)
+        #expect(raw.count == 40)
+        #expect(raw.values.filter { $0[2] != nil }.count > 0, "the fixture must contain notes for this test to mean anything")
+
+        let container = try ModelContainer(for: booklistApp.schema, configurations: ModelConfiguration(url: storeURL))
+        let bookmarks = try ModelContext(container).fetch(FetchDescriptor<Bookmark>())
+        #expect(bookmarks.count == raw.count)
+        for bookmark in bookmarks {
+            let old = try #require(raw[bookmark.title], "\(bookmark.title) wasn't in the 1.2 library")
+            #expect(bookmark.url == old[1])
+            #expect(bookmark.note == old[2], "note of \(bookmark.title) changed")
+            #expect(bookmark.price == old[3])
+            #expect(bookmark.pageDescription == old[4])
+            #expect(bookmark.noteFormatted == nil)
+            // What the card shows and what the editor loads is the same text, with no formatting to save.
+            let shown = RichNote.text(note: bookmark.note, formatted: bookmark.noteFormatted, base: .body)
+            #expect(String(shown.characters) == (bookmark.note ?? ""))
+            #expect(RichNote.data(for: shown) == nil)
+        }
     }
 }

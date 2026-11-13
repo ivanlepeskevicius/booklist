@@ -107,6 +107,7 @@ struct BookmarkSnap: Codable {
     let url:             String
     let pageDescription: String?
     let note:            String?
+    var noteFormatted:   Data? = nil
     let faviconURL:      String?
     let imageURLs:       [String]
     let selectedImageURL: String?
@@ -120,7 +121,7 @@ struct BookmarkSnap: Codable {
     let tagIDs:          [UUID]
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, url, pageDescription, note, faviconURL
+        case id, title, url, pageDescription, note, noteFormatted, faviconURL
         case imageURLs, selectedImageURL, itemType, price
         case dateAdded, lastOpenedDate, isPinned, isRead
         case collectionID, tagIDs
@@ -133,6 +134,7 @@ struct BookmarkSnap: Codable {
         try c.encode(url,             forKey: .url)
         try c.encodeIfPresent(pageDescription,  forKey: .pageDescription)
         try c.encodeIfPresent(note,             forKey: .note)
+        try c.encodeIfPresent(noteFormatted,    forKey: .noteFormatted)
         try c.encodeIfPresent(faviconURL,       forKey: .faviconURL)
         try c.encode(imageURLs,       forKey: .imageURLs)
         try c.encodeIfPresent(selectedImageURL, forKey: .selectedImageURL)
@@ -155,6 +157,7 @@ extension BookmarkSnap {
         url             = try c.decode(String.self,   forKey: .url)
         pageDescription = try c.decodeIfPresent(String.self, forKey: .pageDescription)
         note            = try c.decodeIfPresent(String.self, forKey: .note)
+        noteFormatted   = try c.decodeIfPresent(Data.self,   forKey: .noteFormatted)
         faviconURL      = try c.decodeIfPresent(String.self, forKey: .faviconURL)
         imageURLs       = try c.decode([String].self, forKey: .imageURLs)
         selectedImageURL = try c.decodeIfPresent(String.self, forKey: .selectedImageURL)

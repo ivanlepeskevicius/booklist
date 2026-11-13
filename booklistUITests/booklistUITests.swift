@@ -364,6 +364,37 @@ final class UserFlowUITests: XCTestCase {
                       "The edited note isn't on the card")
     }
 
+    /// Existing tags must be visible without typing (ADHD: out of sight, out of mind), and picking
+    /// one must keep the list open for the next.
+    @MainActor
+    func testTagDropdownShowsAllTags() throws {
+        launch()
+        let title = window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        title.rightClick()
+        app.menuItems["Edit"].click()
+        let sheet = window.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "Edit panel didn't open")
+
+        let field = sheet.textFields.matching(NSPredicate(format: "placeholderValue BEGINSWITH 'Add'")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), sheet.debugDescription)
+        field.click()
+        let music = sheet.buttons.matching(NSPredicate(format: "label CONTAINS '#music'")).firstMatch
+        XCTAssertTrue(music.waitForExistence(timeout: 3), "Tags aren't listed before typing\n\(sheet.debugDescription)")
+        music.click()
+
+        // Picked: a pill appears, and the list is still open with the other tags.
+        XCTAssertTrue(sheet.descendants(matching: .any).matching(NSPredicate(format: "label == '#music' OR value == '#music'")).count >= 2
+                      || sheet.staticTexts["#music"].exists, "No #music pill after picking it")
+        XCTAssertTrue(sheet.buttons.matching(NSPredicate(format: "label CONTAINS '#design'")).firstMatch.exists,
+                      "The list closed after picking a tag")
+
+        // Leave the sample data as other tests expect it.
+        sheet.buttons.matching(NSPredicate(format: "label CONTAINS '#music'")).firstMatch.click()
+        sheet.buttons["Done"].click()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+    }
+
     /// The list view shows copies of the bookmarks' values (for scrolling speed) — an edit must
     /// still show up in its row, and select / delete / undo must work on rows.
     @MainActor

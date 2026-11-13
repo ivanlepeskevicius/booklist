@@ -18,6 +18,8 @@
 		171417A7308A7FE600517B3B /* ReleaseSafetyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171417A6308A7FE600517B3B /* ReleaseSafetyTests.swift */; };
 		171417A9308A7FF800517B3B /* BackupServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171417A8308A7FF800517B3B /* BackupServiceTests.swift */; };
 		1714182C308B5C6D00517B3B /* AmazonImageRepairTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1714182B308B5C6D00517B3B /* AmazonImageRepairTests.swift */; };
+		175B6E9F30A784EF0075ED21 /* RichNoteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175B6E9E30A784EF0075ED21 /* RichNoteTests.swift */; };
+		175B6EA330A78B230075ED21 /* TagFilterBarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175B6EA230A78B230075ED21 /* TagFilterBarTests.swift */; };
 		178314BA2F97650300922140 /* booklist share.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 178314AE2F97650300922140 /* booklist share.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		178E71452FB70B0C002D66E9 /* FolderTreeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 178E71442FB70B0C002D66E9 /* FolderTreeTests.swift */; };
 		178E71492FB7DBD4002D66E9 /* MasonryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 178E71482FB7DBD4002D66E9 /* MasonryTests.swift */; };
@@ -81,6 +83,8 @@
 		171417A6308A7FE600517B3B /* ReleaseSafetyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseSafetyTests.swift; sourceTree = "<group>"; };
 		171417A8308A7FF800517B3B /* BackupServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupServiceTests.swift; sourceTree = "<group>"; };
 		1714182B308B5C6D00517B3B /* AmazonImageRepairTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmazonImageRepairTests.swift; sourceTree = "<group>"; };
+		175B6E9E30A784EF0075ED21 /* RichNoteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichNoteTests.swift; sourceTree = "<group>"; };
+		175B6EA230A78B230075ED21 /* TagFilterBarTests.swift */ = {isa = PBXFileReference; path = TagFilterBarTests.swift; sourceTree = "<group>"; };
 		1783145A2F94F46300922140 /* booklist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = booklist.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		178314AE2F97650300922140 /* booklist share.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "booklist share.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		178314D92FA153BE00922140 /* booklistTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = booklistTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -239,6 +243,8 @@
 				171417A6308A7FE600517B3B /* ReleaseSafetyTests.swift */,
 				171417A8308A7FF800517B3B /* BackupServiceTests.swift */,
 				1714182B308B5C6D00517B3B /* AmazonImageRepairTests.swift */,
+				175B6E9E30A784EF0075ED21 /* RichNoteTests.swift */,
+				175B6EA230A78B230075ED21 /* TagFilterBarTests.swift */,
 			);
 			path = booklistTests;
 			sourceTree = "<group>";
@@ -448,7 +454,9 @@
 				17DB62EA3086333A0090B616 /* PriceFormatterTests.swift in Sources */,
 				17DB62F330866DF20090B616 /* IconCatalogTests.swift in Sources */,
 				17141726308A776700517B3B /* LibraryRecoveryTests.swift in Sources */,
+				175B6E9F30A784EF0075ED21 /* RichNoteTests.swift in Sources */,
 				1714162A3087598B00517B3B /* ShopPriceTests.swift in Sources */,
+				175B6EA330A78B230075ED21 /* TagFilterBarTests.swift in Sources */,
 				1714162630874F4800517B3B /* RedditOEmbedTests.swift in Sources */,
 				178E71452FB70B0C002D66E9 /* FolderTreeTests.swift in Sources */,
 				AA22000000000006AABB0006 /* IntegrationTests.swift in Sources */,

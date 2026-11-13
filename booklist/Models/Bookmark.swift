@@ -19,6 +19,10 @@ final class Bookmark {
     /// User's personal note explaining why they saved this.
     var note: String?
 
+    /// The note with its formatting (bold, links…), encoded by `RichNote`. Only used while its
+    /// text still matches `note` — anything that sets `note` alone falls back to plain text.
+    var noteFormatted: Data?
+
     var faviconURL: String?
 
     /// All candidate image URLs fetched from the page (OG image, etc.).

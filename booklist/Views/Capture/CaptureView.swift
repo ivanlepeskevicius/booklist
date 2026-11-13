@@ -15,7 +15,7 @@ struct CaptureView: View {
     // ── Form state ───────────────────────────────────────────────
     @State private var urlString       = ""
     @State private var title           = ""
-    @State private var note            = ""
+    @State private var note            = AttributedString()
     @State private var selectedImageURL: String?
     @State private var candidateImages: [String] = []
     @State private var pageDescription: String?
@@ -555,7 +555,7 @@ struct CaptureView: View {
             title: title.isEmpty ? effectiveURL : title,
             url: effectiveURL,
             pageDescription: pageDescription,
-            note: note.isEmpty ? nil : note,
+            note: note.characters.isEmpty ? nil : String(note.characters),
             faviconURL: faviconURL,
             imageURLs: candidateImages,
             selectedImageURL: selectedImageURL,
@@ -564,6 +564,7 @@ struct CaptureView: View {
             collection: folder,
             tags: tags
         )
+        bookmark.noteFormatted = RichNote.data(for: note)
         modelContext.insert(bookmark)
 
         // Download the selected remote image to local storage so it survives app relaunches

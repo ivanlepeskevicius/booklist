@@ -21,14 +21,14 @@ struct ManagePanelView: View {
     struct Draft: Equatable {
         var title: String
         var url: String
-        var note: String
+        var note: AttributedString
         var price: String
         var selectedImageURL: String?
 
         init(_ bookmark: Bookmark) {
             title = bookmark.title
             url = bookmark.url
-            note = bookmark.note ?? ""
+            note = RichNote.text(note: bookmark.note, formatted: bookmark.noteFormatted, base: .body)
             price = bookmark.price ?? ""
             selectedImageURL = bookmark.selectedImageURL
         }
@@ -237,8 +237,11 @@ struct ManagePanelView: View {
         guard bookmark.isAlive else { return }
         if bookmark.title != draft.title { bookmark.title = draft.title }
         if bookmark.url != draft.url { bookmark.url = draft.url }
-        let note = draft.note.isEmpty ? nil : draft.note
+        let plainNote = String(draft.note.characters)
+        let note = plainNote.isEmpty ? nil : plainNote
         if bookmark.note != note { bookmark.note = note }
+        let formatted = RichNote.data(for: draft.note)
+        if bookmark.noteFormatted != formatted { bookmark.noteFormatted = formatted }
         let price = draft.price.isEmpty ? nil : draft.price
         if bookmark.price != price { bookmark.price = price }
         if bookmark.selectedImageURL != draft.selectedImageURL { bookmark.selectedImageURL = draft.selectedImageURL }

@@ -145,6 +145,7 @@ struct SyncService {
                     url:              bm.url,
                     pageDescription:  bm.pageDescription,
                     note:             bm.note,
+                    noteFormatted:    bm.noteFormatted,
                     faviconURL:       bm.faviconURL,
                     imageURLs:        bm.imageURLs,
                     selectedImageURL: bm.selectedImageURL,
@@ -214,6 +215,7 @@ struct SyncService {
             bm.lastOpenedDate = snap.lastOpenedDate
             bm.isPinned       = snap.isPinned
             bm.isRead         = snap.isRead
+            bm.noteFormatted  = snap.noteFormatted
             context.insert(bm)
         }
 

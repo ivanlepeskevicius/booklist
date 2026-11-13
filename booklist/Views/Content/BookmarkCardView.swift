@@ -48,8 +48,8 @@ struct BookmarkCardView: View {
     @AppStorage("showDateOnCards")    private var showDateOnCards    = true
     @AppStorage("cardFontDesign")     private var cardFontDesign     = "system"
     @AppStorage("cardFontName")       private var cardFontName       = ""
-    @AppStorage("cardTitleSize")      private var cardTitleSize      = 14.0
-    @AppStorage("cardNoteSize")       private var cardNoteSize       = 12.0
+    @AppStorage("cardTitleSize")      private var cardTitleSize      = 12.0
+    @AppStorage("cardNoteSize")       private var cardNoteSize       = 14.0
     @AppStorage("staleDaysThreshold") private var staleDaysThreshold = 90
 
     private var fontDesign: Font.Design {
@@ -310,10 +310,8 @@ struct BookmarkCardView: View {
 
     // MARK: - Card body
 
-    /// Wishlist cards stay minimal (image + price + title) — notes are hidden to reduce clutter (W5).
     private var visibleNote: String? {
-        guard bookmark.itemType == .bookmark,
-              let note = bookmark.note, !note.isEmpty else { return nil }
+        guard let note = bookmark.note, !note.isEmpty else { return nil }
         return note
     }
 
@@ -331,9 +329,15 @@ struct BookmarkCardView: View {
             }
 
             if let note = visibleNote {
-                Text(note)
+                if showTitleOnCards {
+                    // Height (1 pt + padding + the extra stack spacing) is MasonryEstimate.titleNoteGap.
+                    Divider().padding(.vertical, 3)
+                }
+                Text(RichNote.text(note: note, formatted: bookmark.noteFormatted,
+                                   base: resolvedFont(size: cardNoteSize)))
                     .font(resolvedFont(size: cardNoteSize))
-                    .foregroundStyle(.secondary)
+                    // Brighter than .secondary — the note is what the user saved the link for.
+                    .foregroundStyle(.primary.opacity(0.85))
                     .lineLimit(5)
             }
 
