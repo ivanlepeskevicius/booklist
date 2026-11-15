@@ -125,4 +125,50 @@ struct ReleaseSafetyTests {
             #expect(RichNote.data(for: shown) == nil)
         }
     }
+
+    @Test("A library written by 1.3 opens with every bookmark, folder, tag, field and formatted note intact")
+    func opensLibraryFrom1_3() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fixture-1.3-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let storeURL = folder.appendingPathComponent("default.store")
+        #expect(!LibraryFixture_1_3.storeData.isEmpty)
+        try LibraryFixture_1_3.storeData.write(to: storeURL)
+
+        let container = try ModelContainer(for: booklistApp.schema, configurations: ModelConfiguration(url: storeURL))
+        let context = ModelContext(container)
+        let bookmarks = try context.fetch(FetchDescriptor<Bookmark>())
+        #expect(bookmarks.count == 40)
+        #expect(try context.fetchCount(FetchDescriptor<Folder>()) == 3)
+        #expect(try context.fetchCount(FetchDescriptor<Tag>()) == 2)
+
+        let byTitle = Dictionary(uniqueKeysWithValues: bookmarks.map { ($0.title, $0) })
+        let wish = try #require(byTitle["Fixture 5"])
+        #expect(wish.itemType == .wishlistItem && wish.price == "€5.99")
+        #expect(wish.tags.map(\.name) == ["want-to-buy"])
+        #expect(wish.imageURLs.count == 2 && wish.selectedImageURL == "https://fixture.example/5/a.jpg")
+        let nested = try #require(byTitle["Fixture 2"])
+        #expect(nested.collection?.name == "UI Components" && nested.collection?.parent?.name == "Design")
+        #expect(nested.tags.map(\.name) == ["tool"])
+        #expect(byTitle["Fixture 3"]?.note == "Note line 1\nNote line 2 for 3")
+        #expect(byTitle["Fixture 7"]?.isPinned == true)
+        #expect(byTitle["Fixture 6"]?.lastOpenedDate != nil)
+        #expect(byTitle["Fixture 1"]?.collection?.name == "Design")
+        #expect(byTitle["Fixture 4"]?.collection?.name == "Reading")
+
+        // Formatted notes: 10 of them, and the formatting still decodes and matches the text.
+        #expect(bookmarks.filter { $0.noteFormatted != nil }.count == 10)
+        let formatted = try #require(byTitle["Fixture 8"])
+        #expect(formatted.note == "Bold, link and red for 8")
+        let shown = RichNote.text(note: formatted.note, formatted: formatted.noteFormatted, base: .body)
+        let bold = try #require(shown.runs.first { String(shown[$0.range].characters) == "Bold" })
+        #expect(RichNote.style(of: bold.font).bold)
+        #expect(shown.runs.contains { $0.link == URL(string: "https://apple.com") })
+        #expect(shown.runs.contains { $0.foregroundColor == .red })
+
+        // And it can still be written to after opening.
+        context.insert(Bookmark(title: "Added after update", url: "https://new.example"))
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<Bookmark>()) == 41)
+    }
 }
