@@ -228,15 +228,9 @@ struct BookmarkCardView: View {
             if let image = thumbnailImage {
                 switch thumbnailStyle {
                 case .fill:
-                    Image(nsImage: image).resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(height: 160)
-                        .clipped()
+                    FilledImage(image: image).frame(height: 160)
                 case .fit where fixedHeight != nil:
-                    Image(nsImage: image).resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .clipped()
+                    FilledImage(image: image)
                 case .fit:
                     Image(nsImage: image).resizable()
                         .aspectRatio(contentMode: .fit)
@@ -414,5 +408,21 @@ struct BookmarkCardView: View {
         }
         .buttonStyle(.plain)
         .help(item.label)
+    }
+}
+
+/// An image that fills exactly the space it's offered, cropped — and never asks for more.
+/// A `.fill` image laid out directly reports the size it fills to, which is wider than the space
+/// when the image is taller than its slot: masonry cards grew sideways and overlapped their
+/// neighbour (depending on image shape and card size). Here a clear shape takes the space and the
+/// image is drawn over it.
+struct FilledImage: View {
+    let image: NSImage
+
+    var body: some View {
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
+            .clipped()
     }
 }
