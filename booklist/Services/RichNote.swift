@@ -97,7 +97,7 @@ nonisolated enum RichNote {
 
 /// What the note editor allows: bold/italic (any size or family is reset to the editor's font),
 /// single underline and strikethrough, links, and the palette colours (others are removed).
-struct NoteFormattingDefinition: AttributedTextFormattingDefinition {
+nonisolated struct NoteFormattingDefinition: AttributedTextFormattingDefinition {
     var body: some AttributedTextFormattingDefinition<RichNote.Attributes> {
         NoteFontConstraint()
         ValueConstraint(for: \.underlineStyle, values: [nil, .single], default: .single)
@@ -107,7 +107,7 @@ struct NoteFormattingDefinition: AttributedTextFormattingDefinition {
     }
 }
 
-private struct NoteFontConstraint: AttributedTextValueConstraint {
+nonisolated private struct NoteFontConstraint: AttributedTextValueConstraint {
     typealias Scope = RichNote.Attributes
     typealias AttributeKey = AttributeScopes.SwiftUIAttributes.FontAttribute
 

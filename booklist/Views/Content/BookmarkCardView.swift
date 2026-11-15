@@ -199,7 +199,7 @@ struct BookmarkCardView: View {
     @ViewBuilder
     private var cardContextMenu: some View {
         if let onRead {
-            Button("Open in Reader") { onRead() }
+            Button(bookmark.itemType == .bookmark ? "Open in Reader" : "Preview") { onRead() }
         }
         Button("Open in Browser") { onOpen() }
         Divider()
@@ -362,7 +362,9 @@ struct BookmarkCardView: View {
     private var hoverActions: [HoverAction] {
         var actions: [HoverAction] = []
         if let onRead {
-            actions.append(HoverAction(icon: "eyeglasses", label: "Reader view", action: onRead))
+            let isBookmark = bookmark.itemType == .bookmark
+            actions.append(HoverAction(icon: isBookmark ? "eyeglasses" : "eye",
+                                       label: isBookmark ? "Reader view" : "Preview", action: onRead))
         }
         actions.append(HoverAction(icon: "arrow.up.right.square", label: "Open", action: onOpen))
         actions.append(HoverAction(icon: "slider.horizontal.3", label: "Edit", action: onManage))

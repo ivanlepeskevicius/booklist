@@ -22,6 +22,8 @@ struct ContentAreaView: View {
     @AppStorage("viewModeBySelection") private var viewModeMemoryData = Data()
     @State private var managingBookmark: Bookmark?
     @State private var readerBookmark: Bookmark?
+    /// Height of this view (the window below its toolbar) — the most a sheet may take.
+    @State private var availableHeight: CGFloat = 800
     @State private var selectedBookmarkIDs: Set<UUID> = []
     @State private var selectedTagIDs: Set<UUID>      = []
     /// Changes each time the user picks "Random", producing a new stable shuffle order.
@@ -184,6 +186,8 @@ struct ContentAreaView: View {
         return selectedBookmarkIDs.compactMap { displayMemo.positions[$0] }.sorted().map { bookmarks[$0] }
     }
 
+    private var sheetMaxHeight: CGFloat { max(300, availableHeight - 40) }
+
     // MARK: - Body
 
     var body: some View {
@@ -203,12 +207,12 @@ struct ContentAreaView: View {
                     // safeAreaInset (not overlay) so the last cards can scroll above the bar.
                     .safeAreaInset(edge: .bottom) {
                         let selected = selectedBookmarks()
-                        if selected.count >= 2 {
+                        if !selected.isEmpty {
                             selectionBar(selected: selected, all: bookmarks)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
                     }
-                    .animation(.easeOut(duration: 0.2), value: selectedBookmarkIDs.count >= 2)
+                    .animation(.easeOut(duration: 0.2), value: selectedBookmarkIDs.isEmpty)
             }
 
             // Inline reader panel — slides in from the right, width is user-adjustable.
@@ -216,14 +220,24 @@ struct ContentAreaView: View {
             if let bookmark = readerBookmark, bookmark.isAlive {
                 HStack(spacing: 0) {
                     ReaderDragHandle(width: $readerWidth)
-                    ReaderView(bookmark: bookmark, onClose: { readerBookmark = nil })
-                        .frame(width: CGFloat(readerWidth))
+                    Group {
+                        // Wishlist items get a read-only detail view; bookmarks get the reader.
+                        if bookmark.itemType == .wishlistItem {
+                            ItemPreviewView(bookmark: bookmark,
+                                            onClose: { readerBookmark = nil },
+                                            onEdit: { managingBookmark = bookmark })
+                        } else {
+                            ReaderView(bookmark: bookmark, onClose: { readerBookmark = nil })
+                        }
+                    }
+                    .frame(width: CGFloat(readerWidth))
                         .id(bookmark.id)
                 }
                 .transition(.move(edge: .trailing))
             }
         }
         .animation(.easeInOut(duration: 0.22), value: readerBookmark != nil)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { availableHeight = $0 }
         .background { keyboardShortcuts() }
         .navigationTitle(navigationTitle)
         .searchable(text: $searchText, prompt: "Search \(navigationTitle)")
@@ -283,6 +297,10 @@ struct ContentAreaView: View {
         }
         .sheet(item: $managingBookmark) { bookmark in
             ManagePanelView(bookmark: bookmark)
+                // macOS sheets fit their content's height with no limit: an item with many photos
+                // made Edit taller than the screen and AppKit pushed the window down (a little
+                // further each time). Still sized to the content, but never past the window.
+                .frame(maxHeight: sheetMaxHeight)
         }
         #if DEBUG
         .task {
@@ -309,6 +327,7 @@ struct ContentAreaView: View {
                 initialURL:   captureRouter.pendingURL   ?? "",
                 initialTitle: captureRouter.pendingTitle ?? ""
             )
+            .frame(maxHeight: sheetMaxHeight)   // see the Edit sheet above
         }
         .sheet(isPresented: $showingImport) {
             ImportView()

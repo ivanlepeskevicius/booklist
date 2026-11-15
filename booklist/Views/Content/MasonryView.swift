@@ -163,9 +163,9 @@ struct MasonryView: View {
                 moveSelection(press.key, extending: press.modifiers.contains(.shift), items: items, proxy: proxy)
                 return .handled
             }
-            // Space = reader (like Quick Look), Return = open in browser — single selection only.
+            // Space = reader / wishlist preview (like Quick Look), Return = open in browser — single selection only.
             .onKeyPress(.space) {
-                guard let bookmark = singleSelected(in: items), bookmark.itemType == .bookmark else { return .ignored }
+                guard let bookmark = singleSelected(in: items) else { return .ignored }
                 onRead(bookmark)
                 return .handled
             }
@@ -189,7 +189,7 @@ struct MasonryView: View {
             onOpen:   { open(bookmark) },
             onDelete: { delete($0) },
             onManage: { onManage(bookmark) },
-            onRead:   bookmark.itemType == .bookmark ? { onRead(bookmark) } : nil,
+            onRead:   { onRead(bookmark) },
             thumbnailStyle: .fit,
             isSelected: selectedIDs.contains(item.id),
             selectedIDs: selectedIDs,

@@ -489,13 +489,11 @@ struct BookmarkListRow: View, Equatable {
 
     private var actionsCell: some View {
         HStack(spacing: 2) {
-            if row.isBookmark {
-                Button { onRead(row.bookmark) } label: {
-                    Image(systemName: "eyeglasses")
-                }
-                .buttonStyle(.borderless)
-                .help("Reader view")
+            Button { onRead(row.bookmark) } label: {
+                Image(systemName: row.isBookmark ? "eyeglasses" : "eye")
             }
+            .buttonStyle(.borderless)
+            .help(row.isBookmark ? "Reader view" : "Preview")
 
             Button {
                 BookmarkBulkActions.open([row.bookmark])
@@ -525,9 +523,7 @@ struct BookmarkListRow: View, Equatable {
     @ViewBuilder
     private var contextMenu: some View {
         if let single = targets.first, targets.count == 1 {
-            if single.itemType == .bookmark {
-                Button("Open in Reader") { onRead(single) }
-            }
+            Button(single.itemType == .bookmark ? "Open in Reader" : "Preview") { onRead(single) }
             Button("Open in Browser") { BookmarkBulkActions.open([single]) }
             Divider()
             Button("Edit") { onManage(single) }

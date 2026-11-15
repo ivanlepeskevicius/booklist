@@ -395,6 +395,46 @@ final class UserFlowUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
     }
 
+    /// Tester: the selection bar (and its Move menu) only appeared with 2+ items selected.
+    @MainActor
+    func testMoveSingleItemFromSelectionBar() throws {
+        launch()   // opens on the Inbox, where "SwiftUI by Example" lives
+        let title = window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        title.click()
+        XCTAssertTrue(window.staticTexts["1 selected"].waitForExistence(timeout: 3),
+                      "No selection bar for a single item\n\(window.debugDescription)")
+        let moveMenu = window.descendants(matching: .any).matching(NSPredicate(format: "label == 'Move to' OR title == 'Move to'")).firstMatch
+        XCTAssertTrue(moveMenu.exists, "No Move menu in the selection bar")
+        moveMenu.click()
+        app.menuItems["Reading"].click()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "The item didn't leave the Inbox")
+    }
+
+    /// Wishlist items open a read-only preview (not the reader) with the title, price and note.
+    @MainActor
+    func testWishlistPreview() throws {
+        launch()
+        selectSidebar("All")
+        let title = window.staticTexts.matching(titlePredicate("Sony WH-1000XM5")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        title.click()
+        let tagLabel = NSPredicate(format: "label == '#want-to-buy' OR value == '#want-to-buy'")
+        let tagsBefore = window.staticTexts.matching(tagLabel).count   // the tag bar's chip
+        app.typeKey(.space, modifierFlags: [])        // like Quick Look
+
+        // "Add a note…" only exists in the panel (the price is on the card too).
+        let notePrompt = window.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Add a note' OR title CONTAINS 'Add a note' OR value CONTAINS 'Add a note'")).firstMatch
+        XCTAssertTrue(notePrompt.waitForExistence(timeout: 5), "Preview panel didn't open\n\(window.debugDescription)")
+        XCTAssertGreaterThanOrEqual(window.staticTexts.matching(NSPredicate(format: "value == '€349.00' OR label == '€349.00'")).count, 2,
+                                    "Price not shown in the preview")
+        XCTAssertTrue(window.webViews.count == 0, "A wishlist item opened the web reader instead of the preview")
+        XCTAssertGreaterThan(window.staticTexts.matching(tagLabel).count, tagsBefore, "The item's tag isn't in the preview")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(notePrompt.waitForNonExistence(timeout: 5), "Escape didn't close the preview")
+    }
+
     /// The list view shows copies of the bookmarks' values (for scrolling speed) — an edit must
     /// still show up in its row, and select / delete / undo must work on rows.
     @MainActor

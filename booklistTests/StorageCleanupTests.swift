@@ -52,7 +52,7 @@ struct StorageCleanupTests {
         try file("CCCC.jpg", in: dir, modified: now)      // orphan, but maybe a capture in progress → kept
 
         let referenced = StorageCleanup.referencedFiles(kept.map(\.absoluteString) + ["https://example.com/remote.jpg"])
-        StorageCleanup.removeOrphanedImages(in: dir, keeping: referenced, now: now)
+        _ = StorageCleanup.removeOrphanedImages(in: dir, keeping: referenced, now: now)
 
         #expect(["AAAA.jpg", "DDDD.jpg", "EEEE.jpg"].allSatisfy { exists($0, in: dir) })
         #expect(!exists("BBBB.jpg", in: dir))

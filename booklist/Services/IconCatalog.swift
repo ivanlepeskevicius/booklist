@@ -27,6 +27,31 @@ nonisolated struct IconCatalog: Decodable {
     let symbolAliases: [String: String]
     let emojiSections: [EmojiSection]
 
+    private enum CodingKeys: String, CodingKey {
+        case symbolSections, symbolKeywords, symbolAliases, emojiSections
+    }
+
+    /// Built on the first search (splitting names, loading the word embedding), not at launch.
+    private final class SearchBox: @unchecked Sendable {
+        let lock = NSLock()
+        var search: IconSearch?
+    }
+    private let searchBox = SearchBox()
+
+    private var search: IconSearch {
+        searchBox.lock.withLock {
+            if let search = searchBox.search { return search }
+            var seen = Set<String>()
+            let symbols = symbolSections.flatMap(\.items).filter { seen.insert($0).inserted }
+            let search = IconSearch(symbols: symbols, keywords: symbolKeywords,
+                                    emojiNames: allEmoji.map(\.name))
+            searchBox.search = search
+            return search
+        }
+    }
+
+    private var allEmoji: [Emoji] { emojiSections.flatMap(\.items) }
+
     /// Decoded on first use (static lets are lazy), so app launch doesn't pay for it.
     static let shared = load()
 
@@ -49,28 +74,27 @@ nonisolated struct IconCatalog: Decodable {
         symbolSections.contains { $0.items.contains(name) }
     }
 
-    /// Symbols whose name, keywords or old (renamed) name contain `query`, in catalogue order.
+    /// Symbols for `query`, best first — by everyday word, name, meaning, or old (renamed) name.
+    /// See `IconSearch`.
     func searchSymbols(_ query: String) -> [String] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let q = IconSearch.normalize(query)
         guard !q.isEmpty else { return [] }
-        let renamedMatches = Set(symbolAliases.filter { $0.key.contains(q) }.values)
-        var seen = Set<String>()
-        var results: [String] = []
-        for name in symbolSections.lazy.flatMap(\.items) where !seen.contains(name) {
-            seen.insert(name)
-            if name.contains(q)
-                || renamedMatches.contains(name)
-                || symbolKeywords[name, default: []].contains(where: { $0.contains(q) }) {
-                results.append(name)
-            }
-        }
+        var results = search.symbols(matching: q)
+        let found = Set(results)
+        let renamed = Set(symbolAliases.filter { $0.key.contains(q) }.values).subtracting(found)
+        results += renamed.sorted()
         return results
     }
 
-    /// Emoji whose Unicode name contains `query` ("dog" → 🐶 dog face, 🐕 dog, 🌭 hot dog…).
+    /// Emoji whose Unicode name contains `query` ("dog" → 🐶 dog face, 🐕 dog, 🌭 hot dog…),
+    /// then emoji with a similar meaning ("instrument" → 🎸 guitar).
     func searchEmoji(_ query: String) -> [Emoji] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let q = IconSearch.normalize(query)
         guard !q.isEmpty else { return [] }
-        return emojiSections.flatMap(\.items).filter { $0.name.contains(q) || $0.emoji == q }
+        let emoji = allEmoji
+        if let exact = emoji.first(where: { $0.emoji == query.trimmingCharacters(in: .whitespaces) }) {
+            return [exact]
+        }
+        return search.emoji(matching: q).map { emoji[$0] }
     }
 }

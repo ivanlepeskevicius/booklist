@@ -89,4 +89,87 @@ struct IconCatalogTests {
         #expect(catalog.searchSymbols("   ").isEmpty)
         #expect(catalog.searchEmoji("").isEmpty)
     }
+
+    // MARK: - Search by meaning (tester: "clock" missed the alarm clock, "instrument" the piano)
+
+    private func top(_ query: String, _ count: Int) -> [String] {
+        Array(catalog.searchSymbols(query).prefix(count))
+    }
+
+    @Test("\"clock\" finds the alarm clock and the clock first, not clockwise arrows")
+    func clockFindsAlarm() {
+        let results = top("clock", 12)
+        #expect(results.contains("alarm"))
+        #expect(results.contains("clock"))
+        #expect(!results.contains { $0.contains("clockwise") })
+    }
+
+    @Test("\"instrument\" / \"instruments\" find the piano and guitars")
+    func instrumentFindsPiano() {
+        for query in ["instrument", "instruments"] {
+            let results = top(query, 8)
+            #expect(results.contains("pianokeys"), "\(query): \(results)")
+            #expect(results.contains("guitars"), "\(query): \(results)")
+        }
+    }
+
+    @Test("Everyday words find the obvious icons", arguments: [
+        ("money", "dollarsign"), ("travel", "airplane"), ("shopping", "cart"), ("work", "briefcase"),
+        ("food", "fork.knife"), ("animal", "dog"), ("health", "pills"), ("school", "graduationcap"),
+        ("sport", "dumbbell"), ("idea", "lightbulb"),
+    ])
+    func everydayWords(_ query: String, _ expected: String) {
+        let results = top(query, 15)
+        #expect(results.contains(expected), "\(query): \(results)")
+    }
+
+    @Test("Spanish words work, with or without accents", arguments: [
+        ("reloj", "alarm"), ("música", "pianokeys"), ("musica", "pianokeys"), ("dinero", "dollarsign"),
+        ("viaje", "airplane"), ("casa", "house"), ("libro", "book"), ("comida", "fork.knife"),
+    ])
+    func spanishWords(_ query: String, _ expected: String) {
+        #expect(top(query, 15).contains(expected), "\(query)")
+    }
+
+    @Test("Meaning reaches symbols no list covers (animal → tortoise, piano → pianokeys)")
+    func meaningLongTail() {
+        #expect(catalog.searchSymbols("tortoise").first == "tortoise")
+        #expect(top("animal", 60).contains("tortoise"))
+        #expect(top("piano", 3).contains("pianokeys"))   // compound name split: piano + keys
+    }
+
+    @Test("Half-typed words still find icons (\"clo\" → clock, \"pian\" → pianokeys)")
+    func partialWords() {
+        #expect(top("clo", 30).contains("clock"))
+        #expect(top("pian", 5).contains("pianokeys"))
+    }
+
+    @Test("Every icon word in the everyday-words list matches a real symbol")
+    func conceptIconsExist() {
+        let parts = Set(catalog.symbolSections.flatMap(\.items).flatMap { name in
+            name.split(separator: ".").prefix(2).map(String.init)
+        })
+        for concept in IconSearch.concepts {
+            for icon in concept.icons {
+                #expect(parts.contains(icon), "No symbol named \(icon)…")
+            }
+        }
+    }
+
+    @Test("Emoji are found by meaning too (instrument → 🎸)")
+    func emojiByMeaning() {
+        #expect(catalog.searchEmoji("instrument").map(\.emoji).contains("🎸"))
+        #expect(catalog.searchEmoji("🍕").map(\.emoji) == ["🍕"])
+    }
+
+    @Test("A search is fast enough to run on every keystroke")
+    func searchSpeed() {
+        _ = catalog.searchSymbols("warmup")   // first use builds the index
+        let start = Date()
+        for query in ["c", "cl", "clo", "cloc", "clock", "instrument", "money", "travel", "animal", "x"] {
+            _ = catalog.searchSymbols(query)
+            _ = catalog.searchEmoji(query)
+        }
+        #expect(Date().timeIntervalSince(start) < 1.0)
+    }
 }
