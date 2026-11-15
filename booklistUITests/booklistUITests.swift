@@ -411,6 +411,52 @@ final class UserFlowUITests: XCTestCase {
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "The item didn't leave the Inbox")
     }
 
+    /// Organize mode: dependable buttons to reorder, nest and un-nest folders (drag & drop is finicky).
+    @MainActor
+    func testOrganizeFolders() throws {
+        launch()
+        let sidebar = app.outlines.firstMatch
+        let organize = window.buttons["Organize"]
+        XCTAssertTrue(organize.waitForExistence(timeout: 5), "No Organize button\n\(window.debugDescription)")
+        organize.click()
+        func row(_ name: String) -> XCUIElement { sidebar.staticTexts[name].firstMatch }
+        func settle() { RunLoop.current.run(until: Date().addingTimeInterval(0.6)) }   // moves animate
+        XCTAssertTrue(row("Jazz").waitForExistence(timeout: 3), "Organize mode didn't list nested folders\n\(sidebar.debugDescription)")
+
+        // Up: Music moves above Design.
+        sidebar.buttons["Move Music up"].click()
+        settle()
+        XCTAssertLessThan(row("Music").frame.minY, row("Design").frame.minY, "Music didn't move up")
+
+        // To the top level: Jazz is no longer indented under Music.
+        let jazzIndent = row("Jazz").frame.minX
+        sidebar.buttons["Move Jazz to the top level"].click()
+        settle()
+        // One indentation step is 14 pt (icons differ in width, so names don't line up exactly).
+        XCTAssertLessThan(row("Jazz").frame.minX, jazzIndent - 8, "Jazz is still nested")
+
+        // Nest: Reading goes inside Music, chosen from the menu.
+        // AppKit exposes a menu button's name as its title.
+        sidebar.menuButtons.matching(NSPredicate(format: "title == 'Nest Reading in…' OR label == 'Nest Reading in…'")).firstMatch.click()
+        app.menuItems["Music"].click()
+        settle()
+        XCTAssertGreaterThan(row("Reading").frame.minX, row("Music").frame.minX + 8, "Reading wasn't nested")
+
+        // Done: back to the normal sidebar, folders still there and selectable.
+        window.buttons["Done"].click()
+        settle()   // the sidebar list rebuilds when organize mode ends
+        XCTAssertTrue(window.buttons["Organize"].waitForExistence(timeout: 3))
+        XCTAssertFalse(sidebar.buttons["Move Music up"].exists, "Organize controls still showing")
+        // Found by position, like FolderDragUITests: predicate queries on the rebuilt sidebar
+        // don't re-resolve reliably. Normal rows put the name in label (with subfolders) or value.
+        let texts = sidebar.staticTexts
+        let names = texts.allElementsBoundByIndex.map { $0.label.isEmpty ? ($0.value as? String ?? "") : $0.label }
+        XCTAssertTrue(names.contains("Reading") == false, "Reading should be inside (collapsed) Music: \(names)")
+        let index = try XCTUnwrap(names.firstIndex(of: "Music"), "Folders missing after Done: \(names)")
+        XCTAssertEqual(Array(names.drop { $0 != "Music" }.prefix(3)), ["Music", "Jazz", "Design"])
+        texts.element(boundBy: index).click()   // selectable again
+    }
+
     /// Wishlist items open a read-only preview (not the reader) with the title, price and note.
     @MainActor
     func testWishlistPreview() throws {

@@ -88,7 +88,7 @@
 		175B6E9E30A784EF0075ED21 /* RichNoteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichNoteTests.swift; sourceTree = "<group>"; };
 		175B6EA230A78B230075ED21 /* TagFilterBarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagFilterBarTests.swift; sourceTree = "<group>"; };
 		175B6EA630A78F9A0075ED21 /* ItemPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemPreviewTests.swift; sourceTree = "<group>"; };
-		175B6F3330AA19120075ED21 /* LibraryFixture_1_3.swift */ = {isa = PBXFileReference; path = LibraryFixture_1_3.swift; sourceTree = "<group>"; };
+		175B6F3330AA19120075ED21 /* LibraryFixture_1_3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFixture_1_3.swift; sourceTree = "<group>"; };
 		1783145A2F94F46300922140 /* booklist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = booklist.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		178314AE2F97650300922140 /* booklist share.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "booklist share.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		178314D92FA153BE00922140 /* booklistTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = booklistTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };

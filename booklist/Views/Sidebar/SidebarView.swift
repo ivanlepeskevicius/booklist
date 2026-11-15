@@ -23,6 +23,9 @@ struct SidebarView: View {
     @State private var folderToDelete: Folder? = nil
     @State private var showingDeleteConfirm = false
 
+    /// Organize mode: every folder listed with move/nest buttons instead of relying on drag & drop.
+    @State private var isOrganizing = false
+
     // Drop target state for the Inbox row
     @State private var isInboxDropTargeted = false
     @State private var libraryDropZone: FolderDropZone?
@@ -66,21 +69,43 @@ struct SidebarView: View {
                 .tag(SidebarSelection.all)
 
             Section {
-                Button {
-                    showingAddFolder = true
-                } label: {
-                    Label("New Folder", systemImage: "folder.badge.plus")
-                        .foregroundStyle(.secondary)
+                HStack {
+                    Button {
+                        showingAddFolder = true
+                    } label: {
+                        Label("New Folder", systemImage: "folder.badge.plus")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    if !allFolders.isEmpty || isOrganizing {
+                        Button(isOrganizing ? "Done" : "Organize") {
+                            withAnimation(.easeInOut(duration: 0.15)) { isOrganizing.toggle() }
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.callout.weight(isOrganizing ? .semibold : .regular))
+                        .help(isOrganizing ? "Finish organizing folders"
+                                           : "Reorder and nest folders with buttons instead of dragging")
+                    }
                 }
-                .buttonStyle(.plain)
                 .selectionDisabled()
 
-                // Reordering and nesting are both handled by FolderRowView's drag & drop.
-                ForEach(rootFolders) { folder in
-                    FolderRowView(folder: folder, allFolders: allFolders, selection: $selection)
+                if isOrganizing {
+                    // Not selectable or draggable here, so organizing never opens or drops a folder by accident.
+                    ForEach(FolderTree.outline(allFolders), id: \.folder.id) { entry in
+                        FolderOrganizeRow(folder: entry.folder, depth: entry.depth, allFolders: allFolders)
+                            .selectionDisabled()
+                    }
+                } else {
+                    // Reordering and nesting are both handled by FolderRowView's drag & drop.
+                    ForEach(rootFolders) { folder in
+                        FolderRowView(folder: folder, allFolders: allFolders, selection: $selection)
+                    }
                 }
             } header: {
                 // Dropping a folder on the "Library" header makes it top-level (placed last).
+                // (Organize lives in the New Folder row: controls in a sidebar section header are
+                // merged into one text and can't be reached with VoiceOver.)
                 Text("Library")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -146,6 +171,12 @@ struct SidebarView: View {
                     folderToEdit = folder
                 } label: {
                     Label("Rename", systemImage: "pencil")
+                }
+
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) { isOrganizing = true }
+                } label: {
+                    Label("Organize Folders…", systemImage: "arrow.up.arrow.down")
                 }
 
                 Button(role: .destructive) {

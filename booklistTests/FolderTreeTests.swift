@@ -453,4 +453,89 @@ struct FolderTreeTests {
             #expect(FolderTree.flattened(folders).map(\.path) == ["Root"])
         }
     }
+
+    // MARK: - Organize mode (shift, moveToTopLevel, outline)
+
+    @Suite("Organize mode")
+    struct OrganizeTests {
+
+        /// Design (UI, Typography), Music (Jazz), Reading — like the sample library.
+        private func makeLibrary() throws -> (ModelContext, [String: Folder]) {
+            let ctx = ModelContext(try ModelContainer(for: Bookmark.self, Folder.self, Tag.self,
+                                                      configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+            let design = Folder(name: "Design", sortOrder: 0)
+            let music = Folder(name: "Music", sortOrder: 1)
+            let reading = Folder(name: "Reading", sortOrder: 2)
+            let ui = Folder(name: "UI", sortOrder: 0, parent: design)
+            let typography = Folder(name: "Typography", sortOrder: 1, parent: design)
+            let jazz = Folder(name: "Jazz", sortOrder: 0, parent: music)
+            let all = [design, music, reading, ui, typography, jazz]
+            all.forEach(ctx.insert)
+            try ctx.save()
+            return (ctx, Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) }))
+        }
+
+        private func paths(_ ctx: ModelContext) throws -> [String] {
+            FolderTree.flattened(try ctx.fetch(FetchDescriptor<Folder>())).map(\.path)
+        }
+
+        @Test("Up and down swap a folder with its neighbour, keeping its subfolders with it")
+        func shiftReorders() throws {
+            let (ctx, f) = try makeLibrary()
+            let all = try ctx.fetch(FetchDescriptor<Folder>())
+            #expect(FolderTree.shift(f["Music"]!, by: -1, folders: all))
+            #expect(try paths(ctx) == ["Music", "Music › Jazz", "Design", "Design › UI", "Design › Typography", "Reading"])
+            #expect(FolderTree.shift(f["UI"]!, by: 1, folders: all))
+            #expect(try paths(ctx) == ["Music", "Music › Jazz", "Design", "Design › Typography", "Design › UI", "Reading"])
+        }
+
+        @Test("Up is unavailable for the first folder of a level, down for the last")
+        func shiftLimits() throws {
+            let (ctx, f) = try makeLibrary()
+            let all = try ctx.fetch(FetchDescriptor<Folder>())
+            #expect(!FolderTree.canShift(f["Design"]!, by: -1, folders: all))
+            #expect(!FolderTree.canShift(f["Reading"]!, by: 1, folders: all))
+            #expect(!FolderTree.canShift(f["Jazz"]!, by: -1, folders: all))   // only child
+            #expect(!FolderTree.canShift(f["Jazz"]!, by: 1, folders: all))
+            #expect(!FolderTree.shift(f["Design"]!, by: -1, folders: all))
+            #expect(try paths(ctx).first == "Design")
+        }
+
+        @Test("Moving to the top level puts a folder right after the top-level folder it was in")
+        func moveToTopLevelStaysNearby() throws {
+            let (ctx, f) = try makeLibrary()
+            let all = try ctx.fetch(FetchDescriptor<Folder>())
+            #expect(FolderTree.moveToTopLevel(f["UI"]!, folders: all))
+            #expect(f["UI"]!.parent == nil)
+            #expect(try paths(ctx) == ["Design", "Design › Typography", "UI", "Music", "Music › Jazz", "Reading"])
+        }
+
+        @Test("A deeply nested folder comes out next to its top-level ancestor; top-level folders can't move up")
+        func moveToTopLevelFromDeep() throws {
+            let (ctx, f) = try makeLibrary()
+            let all = try ctx.fetch(FetchDescriptor<Folder>())
+            FolderTree.move(f["Jazz"]!, into: f["UI"]!, folders: all)          // Design › UI › Jazz
+            #expect(FolderTree.moveToTopLevel(f["Jazz"]!, folders: all))
+            #expect(try paths(ctx) == ["Design", "Design › UI", "Design › Typography", "Jazz", "Music", "Reading"])
+            #expect(!FolderTree.moveToTopLevel(f["Reading"]!, folders: all))
+        }
+
+        @Test("Nesting via the menu goes through canMove: never into itself or its own subfolder")
+        func nestRules() throws {
+            let (ctx, f) = try makeLibrary()
+            let all = try ctx.fetch(FetchDescriptor<Folder>())
+            #expect(!FolderTree.canMove(f["Design"]!, into: f["UI"]!, folders: all))
+            #expect(!FolderTree.canMove(f["Design"]!, into: f["Design"]!, folders: all))
+            #expect(FolderTree.move(f["Reading"]!, into: f["Music"]!, folders: all))
+            #expect(try paths(ctx) == ["Design", "Design › UI", "Design › Typography", "Music", "Music › Jazz", "Music › Reading"])
+        }
+
+        @Test("The organize list shows every folder in tree order with its depth")
+        func outlineDepths() throws {
+            let (ctx, _) = try makeLibrary()
+            let outline = FolderTree.outline(try ctx.fetch(FetchDescriptor<Folder>()))
+            #expect(outline.map(\.folder.name) == ["Design", "UI", "Typography", "Music", "Jazz", "Reading"])
+            #expect(outline.map(\.depth) == [0, 1, 1, 0, 1, 0])
+        }
+    }
 }

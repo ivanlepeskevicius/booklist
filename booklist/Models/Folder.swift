@@ -129,6 +129,60 @@ enum FolderTree {
         return true
     }
 
+    // MARK: Organize mode (buttons instead of drag & drop)
+
+    /// `folder` and its siblings (same parent), by sortOrder.
+    static func siblings(of folder: Folder, folders: [Folder]) -> [Folder] {
+        folders.filter { $0.parent?.id == folder.parent?.id }.sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    /// Whether `folder` can move one place up (`offset` -1) or down (+1) among its siblings.
+    static func canShift(_ folder: Folder, by offset: Int, folders: [Folder]) -> Bool {
+        let level = siblings(of: folder, folders: folders)
+        guard let index = level.firstIndex(where: { $0.id == folder.id }) else { return false }
+        return level.indices.contains(index + offset)
+    }
+
+    /// Moves `folder` one place up (-1) or down (+1) among its siblings, renumbering that level.
+    @discardableResult
+    static func shift(_ folder: Folder, by offset: Int, folders: [Folder]) -> Bool {
+        guard canShift(folder, by: offset, folders: folders) else { return false }
+        var level = siblings(of: folder, folders: folders)
+        guard let index = level.firstIndex(where: { $0.id == folder.id }) else { return false }
+        level.swapAt(index, index + offset)
+        for (order, sibling) in level.enumerated() { sibling.sortOrder = order }
+        return true
+    }
+
+    /// Makes a nested `folder` top-level, right after the top-level folder it was inside — so it
+    /// stays near where it was instead of jumping to the end of the list.
+    @discardableResult
+    static func moveToTopLevel(_ folder: Folder, folders: [Folder]) -> Bool {
+        guard folder.parent != nil else { return false }
+        var root = folder
+        var seen: Set<UUID> = [folder.id]
+        while let parent = root.parent, !seen.contains(parent.id) {
+            seen.insert(parent.id)
+            root = parent
+        }
+        return place(folder, besides: root, after: true, folders: folders)
+    }
+
+    /// All folders in tree order with their nesting depth (0 = top level) — the organize list.
+    static func outline(_ folders: [Folder]) -> [(folder: Folder, depth: Int)] {
+        flattened(folders).map { entry in
+            var depth = 0
+            var current = entry.folder
+            var seen: Set<UUID> = [current.id]
+            while let parent = current.parent, !seen.contains(parent.id) {
+                seen.insert(parent.id)
+                depth += 1
+                current = parent
+            }
+            return (entry.folder, depth)
+        }
+    }
+
     /// All folders in depth-first tree order (siblings by sortOrder), each with a
     /// "Parent › Child" path label — for folder picker menus.
     static func flattened(_ folders: [Folder]) -> [(folder: Folder, path: String)] {
