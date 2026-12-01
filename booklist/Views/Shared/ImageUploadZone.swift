@@ -61,7 +61,7 @@ struct ImageUploadZone: View {
 
     private func browseFiles() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.png, .jpeg, .heic, .gif, .bmp, .tiff]
+        panel.allowedContentTypes = [.png, .jpeg, .heic, .gif, .bmp, .tiff, .webP]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories   = false
         panel.message = "Choose an image for this bookmark"
