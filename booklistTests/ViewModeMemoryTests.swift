@@ -51,7 +51,7 @@ struct ViewModeMemoryTests {
 
     @Test("Storage keys are distinct for every kind of sidebar item")
     func distinctKeys() {
-        let keys = [SidebarSelection.inbox, .wishlist, .all, .folder(UUID()), .folder(UUID())].map(\.storageKey)
+        let keys = [SidebarSelection.inbox, .favorites, .wishlist, .all, .folder(UUID()), .folder(UUID())].map(\.storageKey)
         #expect(Set(keys).count == keys.count)
     }
 }

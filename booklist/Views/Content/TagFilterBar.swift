@@ -9,6 +9,8 @@ struct TagFilterBar: View {
     /// All other tags. Shown for reference only: filtering by them would always show nothing.
     let unused: [Tag]
     @Binding var selectedTagIDs: Set<UUID>
+    /// The "Favorites" chip, shown first. nil = no chip (the view has no favorites).
+    var favoritesOnly: Binding<Bool>? = nil
 
     @State private var isExpanded = false
 
@@ -43,7 +45,8 @@ struct TagFilterBar: View {
         HStack(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    if used.isEmpty {
+                    if let favoritesOnly { favoritesChip(favoritesOnly) }
+                    if used.isEmpty && !unused.isEmpty {
                         Text("No tags in this view")
                             .font(.caption)
                             .foregroundStyle(.tertiary)
@@ -58,15 +61,17 @@ struct TagFilterBar: View {
     private var expandedContent: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 8) {
-                if used.isEmpty {
-                    Text("No tags in this view")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    FlowLayout(spacing: 6) { ForEach(used) { filterChip($0) } }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                FlowLayout(spacing: 6) {
+                    if let favoritesOnly { favoritesChip(favoritesOnly) }
+                    if used.isEmpty {
+                        Text("No tags in this view")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                            .padding(.vertical, 4)
+                    }
+                    ForEach(used) { filterChip($0) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 toggleButton
             }
             Divider()
@@ -114,6 +119,22 @@ struct TagFilterBar: View {
                 .foregroundStyle(isSelected ? .white : Color(hex: tag.color))
         }
         .buttonStyle(.plain)
+    }
+
+    private func favoritesChip(_ isOn: Binding<Bool>) -> some View {
+        Button {
+            isOn.wrappedValue.toggle()
+        } label: {
+            Label("Favorites", systemImage: isOn.wrappedValue ? "heart.fill" : "heart")
+                .font(.caption)
+                .fontWeight(isOn.wrappedValue ? .semibold : .regular)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(isOn.wrappedValue ? Color.pink : Color.pink.opacity(0.12), in: Capsule())
+                .foregroundStyle(isOn.wrappedValue ? .white : Color.pink)
+        }
+        .buttonStyle(.plain)
+        .help(isOn.wrappedValue ? "Show everything" : "Show only favorites")
     }
 
     /// Outlined and muted: visibly a tag, but clearly not one that filters this view.

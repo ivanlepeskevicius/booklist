@@ -149,4 +149,63 @@ struct BookmarkBulkActionsTests {
         #expect(!b.tags.contains { $0.id == design.id })
         #expect(a.tags.contains { $0.id == later.id })
     }
+
+    // MARK: - favorites
+
+    @Test("setFavorite marks wishlist items and skips bookmarks")
+    func favoriteOnlyWishlistItems() throws {
+        let ctx = try makeContext()
+        let item = Bookmark(title: "Lamp", url: "https://shop.com/lamp", itemType: .wishlistItem)
+        let link = Bookmark(title: "Article", url: "https://news.com/a")
+        [item, link].forEach(ctx.insert)
+
+        BookmarkBulkActions.setFavorite([item, link], to: true)
+
+        #expect(item.isFavorite)
+        #expect(!link.isFavorite)
+        #expect(!link.isPinned)
+    }
+
+    @Test("setFavorite(false) removes the favorite")
+    func unfavorite() throws {
+        let ctx = try makeContext()
+        let item = Bookmark(title: "Lamp", url: "https://shop.com/lamp", itemType: .wishlistItem)
+        ctx.insert(item)
+        BookmarkBulkActions.setFavorite([item], to: true)
+
+        BookmarkBulkActions.setFavorite([item], to: false)
+
+        #expect(!item.isFavorite)
+    }
+
+    @Test("A favorite turned into a bookmark stops being a favorite, and is one again as a wishlist item")
+    func favoriteFollowsItemType() throws {
+        let ctx = try makeContext()
+        let item = Bookmark(title: "Lamp", url: "https://shop.com/lamp", itemType: .wishlistItem)
+        ctx.insert(item)
+        item.isFavorite = true
+
+        item.itemType = .bookmark
+        #expect(!item.isFavorite)
+
+        item.itemType = .wishlistItem
+        #expect(item.isFavorite)
+    }
+
+    @Test("Favorites are stored in isPinned, so sync and backups carry them without a model change")
+    func favoriteRoundTripsThroughSnapshot() throws {
+        let ctx = try makeContext()
+        let item = Bookmark(title: "Lamp", url: "https://shop.com/lamp", itemType: .wishlistItem)
+        ctx.insert(item)
+        item.isFavorite = true
+        try ctx.save()
+
+        let snapshot = try SyncService.buildSnapshot(context: ctx)
+        let restoredContext = try makeContext()
+        try SyncService.restore(syncData: snapshot, context: restoredContext)
+        let restored = try restoredContext.fetch(FetchDescriptor<Bookmark>())
+
+        #expect(restored.count == 1)
+        #expect(restored.first?.isFavorite == true)
+    }
 }

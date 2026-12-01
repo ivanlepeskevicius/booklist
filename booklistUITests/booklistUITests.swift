@@ -481,6 +481,40 @@ final class UserFlowUITests: XCTestCase {
         XCTAssertTrue(notePrompt.waitForNonExistence(timeout: 5), "Escape didn't close the preview")
     }
 
+    /// Favorites: a heart on a wishlist item puts it in the Favorites section and the tag bar's
+    /// heart chip filters any view to favorites. Both lists are memoized, so they must refresh.
+    @MainActor
+    func testFavorites() throws {
+        launch()
+        selectSidebar("All")
+        let sony = window.staticTexts.matching(titlePredicate("Sony WH-1000XM5")).firstMatch
+        let other = window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch
+        XCTAssertTrue(sony.waitForExistence(timeout: 10))
+        XCTAssertFalse(window.buttons["Favorites"].exists, "Heart chip shown with no favorites")
+
+        sony.rightClick()
+        app.menuItems["Add to Favorites"].click()
+
+        // The tag bar's heart chip filters All down to the favorite.
+        let chip = window.buttons["Favorites"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "No heart chip after adding a favorite\n\(window.debugDescription)")
+        chip.click()
+        XCTAssertTrue(other.waitForNonExistence(timeout: 5), "The chip didn't filter out non-favorites")
+        XCTAssertTrue(sony.exists, "The favorite was filtered out")
+        chip.click()
+        XCTAssertTrue(other.waitForExistence(timeout: 5), "Turning the chip off didn't show everything again")
+
+        // The Favorites section lists it regardless of folder.
+        selectSidebar("Favorites")
+        XCTAssertTrue(sony.waitForExistence(timeout: 5), "Favorite missing from Favorites\n\(window.debugDescription)")
+        XCTAssertFalse(other.exists, "A non-favorite is in Favorites")
+
+        sony.rightClick()
+        app.menuItems["Remove from Favorites"].click()
+        XCTAssertTrue(sony.waitForNonExistence(timeout: 5), "Removed favorite still in Favorites")
+        XCTAssertTrue(waitForText(in: window, containing: "No favorites yet", timeout: 5))
+    }
+
     /// The list view shows copies of the bookmarks' values (for scrolling speed) — an edit must
     /// still show up in its row, and select / delete / undo must work on rows.
     @MainActor

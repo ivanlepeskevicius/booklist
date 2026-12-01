@@ -51,6 +51,14 @@ final class Bookmark {
     var isPinned: Bool
     var isRead: Bool
 
+    /// Only wishlist items can be favorites. Stored in `isPinned` — a field the model had from the
+    /// start but no screen used — so favorites needed no data model change. Turning an item into
+    /// a bookmark hides the flag; it comes back if the item becomes a wishlist item again.
+    var isFavorite: Bool {
+        get { isPinned && itemType == .wishlistItem }
+        set { isPinned = newValue }
+    }
+
     /// The folder this bookmark belongs to. nil = lives in Inbox.
     var collection: Folder?
 

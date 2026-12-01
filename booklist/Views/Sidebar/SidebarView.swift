@@ -61,6 +61,10 @@ struct SidebarView: View {
                     }
                 }
 
+            // No count badge: Inbox and Wishlist count items still to file; favorites aren't a to-do.
+            Label("Favorites", systemImage: "heart")
+                .tag(SidebarSelection.favorites)
+
             Label("Wishlist", systemImage: "cart")
                 .badge(wishlistCount)
                 .tag(SidebarSelection.wishlist)

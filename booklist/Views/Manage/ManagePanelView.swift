@@ -190,6 +190,18 @@ struct ManagePanelView: View {
                 if bookmark.itemType == .wishlistItem {
                     rowDivider
                     rowField("Price", text: $draft.price)
+                    rowDivider
+                    HStack(spacing: 10) {
+                        Label("Favorite", systemImage: "heart")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Toggle("Favorite", isOn: $bookmark.isFavorite)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .labelsHidden()
+                    }
+                    .padding(10)
                 }
             }
             .animation(.easeInOut(duration: 0.15), value: bookmark.itemType)

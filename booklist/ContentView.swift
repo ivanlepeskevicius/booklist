@@ -9,6 +9,7 @@ import SwiftData
 /// What is currently selected in the sidebar.
 nonisolated enum SidebarSelection: Hashable {
     case inbox
+    case favorites
     case wishlist
     case all
     case folder(UUID)
@@ -36,6 +37,7 @@ nonisolated extension SidebarSelection {
     var storageKey: String {
         switch self {
         case .inbox:          "inbox"
+        case .favorites:      "favorites"
         case .wishlist:       "wishlist"
         case .all:            "all"
         case .folder(let id): "folder-\(id.uuidString)"

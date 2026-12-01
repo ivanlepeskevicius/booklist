@@ -88,12 +88,13 @@ struct BookmarkCardView: View {
             thumbnail
                 .overlay(alignment: .topLeading) {
                     if bookmark.itemType == .wishlistItem {
-                        Image(systemName: "cart.fill")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(6)
-                            .background(Color.accentColor, in: Circle())
-                            .padding(8)
+                        HStack(spacing: 4) {
+                            cornerBadge("cart.fill", color: .accentColor)
+                            if bookmark.isFavorite {
+                                cornerBadge("heart.fill", color: .pink).help("Favorite")
+                            }
+                        }
+                        .padding(8)
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -185,6 +186,14 @@ struct BookmarkCardView: View {
         .help(isSelected ? "Deselect" : "Select")
     }
 
+    private func cornerBadge(_ systemImage: String, color: Color) -> some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(6)
+            .background(color, in: Circle())
+    }
+
     private func statusDot(_ color: Color, help: String) -> some View {
         Circle()
             .fill(color)
@@ -205,6 +214,7 @@ struct BookmarkCardView: View {
         Divider()
         Button("Edit") { onManage() }
         let targets = shareBookmarks.isEmpty ? [bookmark] : shareBookmarks
+        FavoriteMenuButton(targets: targets)
         BookmarkOrganizeMenu(targets: targets, folders: folders, tags: tags)
         let shareTitle = targets.count == 1 ? targets[0].title : "\(targets.count) Items"
         ShareLink(
@@ -359,6 +369,14 @@ struct BookmarkCardView: View {
             let isBookmark = bookmark.itemType == .bookmark
             actions.append(HoverAction(icon: isBookmark ? "eyeglasses" : "eye",
                                        label: isBookmark ? "Reader view" : "Preview", action: onRead))
+        }
+        if bookmark.itemType == .wishlistItem {
+            let isFavorite = bookmark.isFavorite
+            actions.append(HoverAction(icon: isFavorite ? "heart.fill" : "heart",
+                                       label: isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                                       color: .pink) {
+                BookmarkBulkActions.setFavorite([bookmark], to: !isFavorite)
+            })
         }
         actions.append(HoverAction(icon: "arrow.up.right.square", label: "Open", action: onOpen))
         actions.append(HoverAction(icon: "slider.horizontal.3", label: "Edit", action: onManage))

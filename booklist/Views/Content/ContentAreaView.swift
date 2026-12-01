@@ -26,6 +26,8 @@ struct ContentAreaView: View {
     @State private var availableHeight: CGFloat = 800
     @State private var selectedBookmarkIDs: Set<UUID> = []
     @State private var selectedTagIDs: Set<UUID>      = []
+    /// The heart chip in the tag bar: show only favorites within the current view.
+    @State private var favoritesOnly = false
     /// Changes each time the user picks "Random", producing a new stable shuffle order.
     @State private var shuffleNonce        = 0
     /// `searchText` as it was 0.15 s after the last keystroke — what the list is filtered by, so
@@ -46,13 +48,14 @@ struct ContentAreaView: View {
     private var navigationTitle: String {
         switch selection {
         case .inbox:          return "Inbox"
+        case .favorites:      return "Favorites"
         case .wishlist:       return "Wishlist"
         case .all:            return "All"
         case .folder(let id): return allFolders.first { $0.id == id }?.name ?? "Folder"
         }
     }
 
-    private var isFiltering: Bool { !searchText.isEmpty || !selectedTagIDs.isEmpty }
+    private var isFiltering: Bool { !searchText.isEmpty || !selectedTagIDs.isEmpty || favoritesOnly }
 
     /// Bookmarks belonging to the current sidebar selection, before search/tag filtering.
     private var scopedBookmarks: [Bookmark] {
@@ -60,6 +63,9 @@ struct ContentAreaView: View {
         case .inbox:
             // Only regular bookmarks with no folder
             return allBookmarks.filter { $0.collection == nil && $0.itemType == .bookmark }
+        case .favorites:
+            // Every favorite, whatever folder it's in.
+            return allBookmarks.filter(\.isFavorite)
         case .wishlist:
             // Only unclassified wishlist items — mirrors Inbox behaviour
             return allBookmarks.filter { $0.collection == nil && $0.itemType == .wishlistItem }
@@ -76,6 +82,10 @@ struct ContentAreaView: View {
 
     private func filteredAndSorted(_ scoped: [Bookmark]) -> [Bookmark] {
         var result = scoped
+
+        if favoritesOnly {
+            result = result.filter(\.isFavorite)
+        }
 
         // Filter by selected tags (OR logic — show bookmarks that have any selected tag)
         if !selectedTagIDs.isEmpty {
@@ -145,7 +155,7 @@ struct ContentAreaView: View {
         struct Key: Equatable {
             var library: UnsafeRawPointer?, count: Int
             var folders: UnsafeRawPointer?
-            var selection: SidebarSelection, search: String, tags: Set<UUID>
+            var selection: SidebarSelection, search: String, tags: Set<UUID>, favoritesOnly: Bool
             var sort: SortOption, nonce: Int
         }
         var key: Key?
@@ -154,28 +164,31 @@ struct ContentAreaView: View {
         var sources: ([Bookmark], [Folder]) = ([], [])
         var bookmarks: [Bookmark] = []
         var tagIDs: Set<UUID> = []
+        /// Whether the current view (before filtering) has any favorites — decides the heart chip.
+        var hasFavorites = false
         /// Position of each bookmark in `bookmarks`, by ID.
         var positions: [UUID: Int] = [:]
     }
 
-    private func displayed() -> (bookmarks: [Bookmark], tagIDs: Set<UUID>) {
+    private func displayed() -> (bookmarks: [Bookmark], tagIDs: Set<UUID>, hasFavorites: Bool) {
         let key = DisplayMemo.Key(
             library: allBookmarks.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
             count: allBookmarks.count,
             folders: allFolders.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
-            selection: selection, search: appliedSearch, tags: selectedTagIDs,
+            selection: selection, search: appliedSearch, tags: selectedTagIDs, favoritesOnly: favoritesOnly,
             sort: sortOption, nonce: shuffleNonce
         )
         if displayMemo.key != key {
             let scoped = scopedBookmarks
             displayMemo.bookmarks = filteredAndSorted(scoped)
             displayMemo.tagIDs = Set(scoped.flatMap { $0.tags.map(\.id) })
+            displayMemo.hasFavorites = scoped.contains(where: \.isFavorite)
             displayMemo.positions = Dictionary(displayMemo.bookmarks.enumerated().map { ($1.id, $0) },
                                                uniquingKeysWith: { first, _ in first })
             displayMemo.sources = (allBookmarks, allFolders)
             displayMemo.key = key
         }
-        return (displayMemo.bookmarks, displayMemo.tagIDs)
+        return (displayMemo.bookmarks, displayMemo.tagIDs, displayMemo.hasFavorites)
     }
 
     /// The selected bookmarks in display order. Looked up by position instead of scanning the list:
@@ -193,14 +206,17 @@ struct ContentAreaView: View {
     var body: some View {
         // Filtering + sorting is computed once per render and shared below,
         // rather than re-running for every place that needs the list.
-        let (bookmarks, scopedTagIDs) = displayed()
+        let (bookmarks, scopedTagIDs, hasFavorites) = displayed()
         let tags = TagFilterBar.split(allTags, usedIn: scopedTagIDs, selected: selectedTagIDs)
+        // Redundant in Favorites itself. Stays while on, so it can always be turned off.
+        let showsFavoritesChip = selection != .favorites && (hasFavorites || favoritesOnly)
 
         HStack(spacing: 0) {
             // Main content area
             VStack(spacing: 0) {
-                if !allTags.isEmpty {
-                    TagFilterBar(used: tags.used, unused: tags.unused, selectedTagIDs: $selectedTagIDs)
+                if !allTags.isEmpty || showsFavoritesChip {
+                    TagFilterBar(used: tags.used, unused: tags.unused, selectedTagIDs: $selectedTagIDs,
+                                 favoritesOnly: showsFavoritesChip ? $favoritesOnly : nil)
                     Divider()
                 }
                 content(for: bookmarks)
@@ -336,6 +352,7 @@ struct ContentAreaView: View {
         .onChange(of: selection) {
             selectedBookmarkIDs = []
             selectedTagIDs = []
+            favoritesOnly = false
             searchText = ""
             readerBookmark = nil
         }
@@ -544,11 +561,12 @@ struct ContentAreaView: View {
             ContentUnavailableView {
                 Label("No results", systemImage: "magnifyingglass")
             } description: {
-                Text("Nothing matches your search or tag filter.")
+                Text("Nothing matches your search or filter.")
             } actions: {
                 Button("Clear Filters") {
                     searchText = ""
                     selectedTagIDs = []
+                    favoritesOnly = false
                 }
             }
         } else if selection == .inbox && !allBookmarks.isEmpty {
@@ -557,6 +575,12 @@ struct ContentAreaView: View {
                 "All caught up",
                 systemImage: "checkmark.circle",
                 description: Text("Everything in your Inbox has been filed.")
+            )
+        } else if selection == .favorites {
+            ContentUnavailableView(
+                "No favorites yet",
+                systemImage: "heart",
+                description: Text("Click the heart on a wishlist item to add it here.")
             )
         } else {
             let isWishlist = selection == .wishlist

@@ -59,6 +59,26 @@ struct BookmarkOrganizeMenu: View {
     }
 }
 
+/// "Add to Favorites" / "Remove from Favorites" for the wishlist items among `targets`.
+/// Removes only when every one is already a favorite, so a mixed selection is added first.
+struct FavoriteMenuButton: View {
+    let targets: [Bookmark]
+
+    var body: some View {
+        let items = targets.filter { $0.itemType == .wishlistItem }
+        if !items.isEmpty {
+            let allFavorite = items.allSatisfy(\.isFavorite)
+            let count = items.count == 1 ? "" : " \(items.count) Items"
+            Button {
+                BookmarkBulkActions.setFavorite(items, to: !allFavorite)
+            } label: {
+                Label(allFavorite ? "Remove\(count) from Favorites" : "Add\(count) to Favorites",
+                      systemImage: allFavorite ? "heart.slash" : "heart")
+            }
+        }
+    }
+}
+
 /// Actions on one or more bookmarks, shared by menus and keyboard shortcuts.
 enum BookmarkBulkActions {
     /// Saves immediately so SwiftData registers the change with the undo manager — ⌘Z restores the items.
@@ -88,6 +108,13 @@ enum BookmarkBulkActions {
             source.bookmarks.removeAll { ids.contains($0.id) }
         }
         folder?.bookmarks.append(contentsOf: moving)
+    }
+
+    /// Bookmarks (not wishlist items) are skipped — only wishlist items can be favorites.
+    static func setFavorite(_ bookmarks: [Bookmark], to favorite: Bool) {
+        for bookmark in bookmarks where bookmark.itemType == .wishlistItem && bookmark.isFavorite != favorite {
+            bookmark.isFavorite = favorite
+        }
     }
 
     static func allHave(_ tag: Tag, _ bookmarks: [Bookmark]) -> Bool {

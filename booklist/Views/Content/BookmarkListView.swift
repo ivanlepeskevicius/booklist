@@ -532,6 +532,7 @@ struct BookmarkListRow: View, Equatable {
             Divider()
         }
         if !targets.isEmpty {
+            FavoriteMenuButton(targets: targets)
             BookmarkOrganizeMenu(targets: targets, folders: folders, tags: tags)
             let shareTitle = targets.count == 1 ? targets[0].title : "\(targets.count) Items"
             ShareLink(
