@@ -481,6 +481,40 @@ final class UserFlowUITests: XCTestCase {
         XCTAssertTrue(notePrompt.waitForNonExistence(timeout: 5), "Escape didn't close the preview")
     }
 
+    /// Tester bug: the folder selected before Organize was still selected after Done. Done now
+    /// returns to Inbox.
+    @MainActor
+    func testOrganizeLeavesNoStaleSelection() throws {
+        launch()
+        let sidebar = app.outlines.firstMatch
+        func settle() { RunLoop.current.run(until: Date().addingTimeInterval(0.6)) }
+        func selectedRows() -> [String] {
+            sidebar.outlineRows.allElementsBoundByIndex
+                .filter(\.isSelected)
+                .map { row in row.staticTexts.allElementsBoundByIndex.map { $0.label.isEmpty ? ($0.value as? String ?? "") : $0.label }.joined(separator: ",") }
+        }
+
+        // Open Design and select its subfolder Typography.
+        let design = sidebar.outlineRows.containing(NSPredicate(format: "label == 'Design' OR value == 'Design'")).firstMatch
+        XCTAssertTrue(design.waitForExistence(timeout: 10))
+        selectSidebar("Design")
+        settle()
+        design.disclosureTriangles.firstMatch.click()
+        let typography = sidebar.staticTexts["Typography"].firstMatch
+        XCTAssertTrue(typography.waitForExistence(timeout: 3), sidebar.debugDescription)
+        typography.click()
+        settle()
+
+        window.buttons["Organize"].click()
+        sidebar.buttons["Move Typography up"].click()
+        settle()
+        window.buttons["Done"].click()
+        settle()
+
+        XCTAssertEqual(selectedRows(), ["Inbox"], "Organize › Done didn't return to Inbox\n\(sidebar.debugDescription)")
+        XCTAssertEqual(window.title, "Inbox", "The content area didn't follow the sidebar back to Inbox")
+    }
+
     /// Favorites: a heart on a wishlist item puts it in the Favorites section and the tag bar's
     /// heart chip filters any view to favorites. Both lists are memoized, so they must refresh.
     @MainActor

@@ -84,6 +84,9 @@ struct SidebarView: View {
                     Spacer()
                     if !allFolders.isEmpty || isOrganizing {
                         Button(isOrganizing ? "Done" : "Organize") {
+                            // Leaving Organize starts fresh from Inbox: testers found the folder they
+                            // had open before organizing still highlighted, as if it were part of the result.
+                            if isOrganizing, case .folder = selection { selection = .inbox }
                             withAnimation(.easeInOut(duration: 0.15)) { isOrganizing.toggle() }
                         }
                         .buttonStyle(.borderless)
