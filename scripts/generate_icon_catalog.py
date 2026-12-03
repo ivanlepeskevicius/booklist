@@ -2,8 +2,10 @@
 """Generates booklist/Resources/IconCatalog.json for the folder icon picker.
 
   * SF Symbols — read from the macOS system catalogue (CoreGlyphs.bundle): every symbol
-    available on the app's deployment target, in Apple's order and categories (the same
-    ones the SF Symbols app shows), plus Apple's search keywords.
+    this Mac has, in Apple's order and categories (the same ones the SF Symbols app shows),
+    plus Apple's search keywords. Symbols newer than the deployment target are listed in
+    `symbolMinimumOS` so the app can hide them on older macOS versions; ones that are only
+    renamed there map to their old name in `symbolFallbacks`.
   * Emoji — from the official Unicode emoji-test.txt: fully-qualified emoji grouped like
     the system picker, with names for search. Skin-tone variants are skipped.
 
@@ -12,11 +14,15 @@ Re-run after a macOS / Xcode update to pick up new symbols:
 """
 import json
 import pathlib
+import platform
 import re
 import subprocess
 import urllib.request
 
 DEPLOYMENT_TARGET = (26, 4)      # keep in sync with MACOSX_DEPLOYMENT_TARGET
+# Symbols newer than the deployment target are included up to this Mac's macOS, tagged with the
+# version they need (`symbolMinimumOS`); the app hides them on older systems.
+SYSTEM_VERSION = tuple(int(part) for part in platform.mac_ver()[0].split("."))
 EMOJI_VERSION = "16.0"           # newest Unicode emoji release fully supported by macOS 26
 
 GLYPHS = pathlib.Path("/System/Library/CoreServices/CoreGlyphs.bundle/Contents/Resources")
@@ -64,12 +70,20 @@ def build_symbols():
         base, _, last = name.rpartition(".")
         return bool(base) and last in LOCALIZED_SUFFIXES and base in names
 
-    def available(name):
+    def mac_version(name):
         year = availability["symbols"].get(name)
-        mac = releases.get(year, {}).get("macOS") if year else None
+        return releases.get(year, {}).get("macOS") if year else None
+
+    def available(name):
+        mac = mac_version(name)
+        return mac is not None and version_tuple(mac) <= SYSTEM_VERSION
+
+    def available_on_target(name):
+        mac = mac_version(name)
         return mac is not None and version_tuple(mac) <= DEPLOYMENT_TARGET
 
     usable = [n for n in order if available(n) and not is_localized(n)]
+    minimum_os = {n: mac_version(n) for n in usable if version_tuple(mac_version(n)) > DEPLOYMENT_TARGET}
 
     sections = {key: [] for key in CATEGORY_LABELS}
     other = []
@@ -90,7 +104,10 @@ def build_symbols():
     # Renamed symbols (e.g. "doc" → "document"): old names still render, and folders saved
     # with them should still match their symbol in the picker and in search.
     aliases = {old: new for old, new in load_plist("name_aliases.strings").items() if new in usable_set}
-    return result, search, aliases, len(usable)
+    # Renamed in a release newer than the deployment target (airplane.ticket → .perforated):
+    # older systems show the symbol under its old name instead of losing it.
+    fallbacks = {new: old for old, new in aliases.items() if new in minimum_os and available_on_target(old)}
+    return result, search, aliases, minimum_os, fallbacks, len(usable)
 
 
 def build_emoji():
@@ -116,16 +133,17 @@ def build_emoji():
 
 
 def main():
-    symbols, keywords, aliases, symbol_count = build_symbols()
+    symbols, keywords, aliases, minimum_os, fallbacks, symbol_count = build_symbols()
     emoji = build_emoji()
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(json.dumps(
         {"symbolSections": symbols, "symbolKeywords": keywords, "symbolAliases": aliases,
-         "emojiSections": emoji},
+         "symbolMinimumOS": minimum_os, "symbolFallbacks": fallbacks, "emojiSections": emoji},
         ensure_ascii=False, separators=(",", ":"),
     ))
     emoji_count = sum(len(g["items"]) for g in emoji)
-    print(f"Wrote {OUTPUT} — {symbol_count} symbols in {len(symbols)} categories, "
+    print(f"Wrote {OUTPUT} — {symbol_count} symbols in {len(symbols)} categories "
+          f"({len(minimum_os)} need macOS newer than {'.'.join(map(str, DEPLOYMENT_TARGET))}), "
           f"{emoji_count} emoji in {len(emoji)} groups")
 
 

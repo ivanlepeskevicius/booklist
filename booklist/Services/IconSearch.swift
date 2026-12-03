@@ -12,8 +12,9 @@ import NaturalLanguage
 nonisolated final class IconSearch: @unchecked Sendable {
 
     /// Everyday words → the main words of the icons they should find. Keys and values are
-    /// lowercase without accents; values must be the first word(s) of a symbol name (checked by
-    /// `IconCatalogTests`). Listed order is the result order.
+    /// lowercase without accents; a value is the first word(s) of a symbol name, or a full name
+    /// with dots (`figure.stand.dress`) for one symbol and its variants (checked by
+    /// `IconCatalogTests`). Listed order is the result order (an icon named like the word goes first).
     static let concepts: [(keys: [String], icons: [String])] = [
         (["clock", "time", "alarm", "timer", "hour", "reloj", "hora", "alarma", "temporizador"],
          ["alarm", "clock", "deskclock", "timer", "stopwatch", "hourglass", "calendar"]),
@@ -44,9 +45,9 @@ nonisolated final class IconSearch: @unchecked Sendable {
         (["animal", "animals", "pet", "pets", "animales", "mascota", "mascotas", "perro", "gato"],
          ["dog", "cat", "pawprint", "bird", "fish", "hare", "tortoise", "ant", "ladybug", "lizard", "teddybear"]),
         (["nature", "plant", "plants", "garden", "outdoors", "naturaleza", "planta", "plantas", "jardin"],
-         ["leaf", "tree", "laurel", "mountain", "sun", "drop", "camera"]),
+         ["leaf", "tree", "laurel", "mountain", "sun.max", "drop", "camera"]),
         (["weather", "rain", "sun", "snow", "clima", "lluvia", "sol", "nieve"],
-         ["cloud", "sun", "snowflake", "umbrella", "thermometer", "wind", "tornado", "moon"]),
+         ["cloud", "sun.max", "snowflake", "umbrella", "thermometer", "wind", "tornado", "moon"]),
         (["photo", "photos", "picture", "pictures", "camera", "image", "foto", "fotos", "camara", "imagen", "imagenes"],
          ["photo", "camera", "film", "person"]),
         (["movie", "movies", "film", "video", "tv", "series", "show", "cine", "pelicula", "peliculas", "serie"],
@@ -91,8 +92,28 @@ nonisolated final class IconSearch: @unchecked Sendable {
          ["pencil", "document", "text", "list", "book"]),
         (["todo", "task", "tasks", "checklist", "tarea", "tareas", "pendientes", "lista"],
          ["checklist", "checkmark", "list"]),
-        (["clothes", "fashion", "clothing", "style", "ropa", "moda"],
+        (["clothes", "fashion", "clothing", "style", "outfit", "outfits", "wardrobe", "ropa", "moda"],
          ["tshirt", "hanger", "handbag", "shoe", "eyeglasses", "sunglasses"]),
+        // Garments SF Symbols has no icon for: the closest clothing icons (emoji have 👖 👗 🩲).
+        (["tops", "shirt", "shirts", "blouse", "blouses", "sweater", "sweaters", "hoodie", "hoodies"],
+         ["tshirt", "hanger", "jacket"]),
+        (["pants", "trousers", "jeans", "sweatpants", "shorts", "leggings", "underwear", "lingerie",
+          "socks", "pajamas"],
+         ["hanger", "tshirt"]),
+        (["dress", "dresses", "gown", "gowns", "skirt", "skirts"],
+         ["figure.stand.dress", "hanger", "tshirt"]),
+        (["laundry", "washing", "wash"],
+         ["washer", "dryer", "tshirt", "hanger", "bubbles.and.sparkles"]),
+        (["cleaning", "clean", "cleaner", "housework", "chores", "vacuum"],
+         ["bubbles.and.sparkles", "robotic.vacuum", "sparkles", "washer", "trash"]),
+        (["solar", "energy", "electricity", "power"],
+         ["sun.max", "bolt", "powerplug", "battery.100percent.bolt", "lightbulb"]),
+        (["plugin", "plugins", "vst", "vsts", "synth", "synthesizer", "daw", "audio", "production", "mixing"],
+         ["pianokeys", "dial.high", "slider.vertical.3", "waveform", "music", "hifispeaker", "headphones"]),
+        (["interior", "decor", "decoration", "furniture", "rug", "rugs", "carpet", "carpets"],
+         ["sofa", "lamp.floor", "curtains.open", "blinds.horizontal.closed", "chair", "cabinet", "chandelier", "paintpalette"]),
+        (["lighting", "lights", "lamps"],
+         ["lamp.ceiling", "lamp.floor", "lamp.desk", "lamp.table", "lightbulb", "chandelier"]),
         (["phone", "call", "calls", "mobile", "telefono", "llamada", "llamadas", "movil", "celular"],
          ["phone", "iphone", "candybarphone"]),
     ]
@@ -104,9 +125,22 @@ nonisolated final class IconSearch: @unchecked Sendable {
         "on", "in", "with", "to", "from", "x", "i",
     ]
 
+    /// Joining words in folder names ("Rugs and Carpets", "Plugins & VSTs") — not searched for.
+    private static let stopWords: Set<String> = ["and", "&", "or", "of", "the", "for", "my", "a", "y", "de", "la", "el"]
+
+    /// Search terms of a query: its words minus joining words (all of them if that's all there is).
+    static func terms(of query: String) -> [String] {
+        let words = query.split(separator: " ").map(String.init)
+        let meaningful = words.filter { !stopWords.contains($0) }
+        return meaningful.isEmpty ? words : meaningful
+    }
+
     /// Meaning matches beyond this distance are mostly noise (measured on the catalogue:
     /// related pairs sit around 0.9–1.09, unrelated ones above 1.2).
     private static let meaningThreshold = 1.1
+
+    /// The weakest tier: the query only appears inside a name ("car" in "creditcard").
+    private static let insideWordScore = 2.5
 
     private let names: [String]
     /// The words that say what each symbol shows: its first name part (and the part after
@@ -157,9 +191,17 @@ nonisolated final class IconSearch: @unchecked Sendable {
         subjectWords = subjects
         self.complexity = complexity
         var index: [String: [String]] = [:]
-        for concept in Self.concepts { for key in concept.keys { index[key, default: []] += concept.icons } }
+        for concept in Self.concepts {
+            for key in concept.keys {
+                // The word's own icon leads its concept: "sun" → sun before clouds.
+                let own = concept.icons.filter { $0 == key || $0.hasPrefix(key + ".") }
+                let icons = own + concept.icons.filter { !own.contains($0) }
+                index[key, default: []] += icons
+            }
+        }
         conceptIndex = index
-        emojiWords = emojiNames.map { $0.split(separator: " ").map(String.init) }
+        // Normalized like queries: "Christmas tree", "flag: Spain" were unfindable by name.
+        emojiWords = emojiNames.map { Self.normalize($0).split(separator: " ").map(String.init) }
         vocabulary = Set(main.joined()).union(emojiWords.joined()).subtracting(Self.modifiers)
     }
 
@@ -167,6 +209,24 @@ nonisolated final class IconSearch: @unchecked Sendable {
     static func normalize(_ query: String) -> String {
         query.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             .trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The best rank `icons` gives symbol `i`, and how many name parts the matched entry
+    /// already spells out: 0 for a word (`sun`), 1 for `sun.max`, 2 for `figure.stand.dress`.
+    private func conceptMatch(_ i: Int, _ name: String, _ icons: [String: Int]) -> (rank: Int, depth: Double)? {
+        guard !icons.isEmpty else { return nil }
+        var best: (rank: Int, depth: Double)?
+        func consider(_ rank: Int?, _ depth: Double) {
+            if let rank, rank < (best?.rank ?? .max) { best = (rank, depth) }
+        }
+        for word in subjectWords[i] { consider(icons[word], 0) }
+        let parts = name.split(separator: ".")
+        if parts.count > 1 {
+            for count in 2...parts.count {
+                consider(icons[parts.prefix(count).joined(separator: ".")], Double(count - 1))
+            }
+        }
+        return best
     }
 
     /// Distances from `query` to every name word that means something similar.
@@ -185,7 +245,7 @@ nonisolated final class IconSearch: @unchecked Sendable {
         let query = Self.normalize(rawQuery)
         guard !query.isEmpty else { return [] }
         if let last = lastQueryLock.withLock({ lastQuery }), last.query == query { return last.symbols }
-        let terms = query.split(separator: " ").map(String.init)
+        let terms = Self.terms(of: query)
         let meanings = terms.map { related(to: $0) }
         let isWord = terms.map { embedding?.contains($0) == true }
         let conceptIcons = terms.map { term in
@@ -198,9 +258,10 @@ nonisolated final class IconSearch: @unchecked Sendable {
             for (t, term) in terms.enumerated() {
                 let main = mainWords[i]
                 let score: Double
-                if let rank = subjectWords[i].compactMap({ conceptIcons[t][$0] }).min() {
+                if let (rank, depth) = conceptMatch(i, name, conceptIcons[t]) {
                     // Hand-picked for this word: plain icons first (in list order), then variants.
-                    score = complexity[i] * 0.1 + Double(rank) * 0.005
+                    // A full name in the list (`sun.max`) counts as plain.
+                    score = (complexity[i] - depth) * 0.1 + Double(rank) * 0.005
                 } else if main.first == term {
                     score = 0.5
                 } else if main.contains(term) {
@@ -214,7 +275,7 @@ nonisolated final class IconSearch: @unchecked Sendable {
                 } else if allWords[i].contains(term) {
                     score = 2.3                                       // only as a badge
                 } else if name.contains(term) {
-                    score = 2.5
+                    score = Self.insideWordScore
                 } else {
                     continue
                 }
@@ -222,6 +283,10 @@ nonisolated final class IconSearch: @unchecked Sendable {
                 best = min(best, score < 0.5 ? score : score + complexity[i] * 0.02)
             }
             if best.isFinite { scored.append((i, best)) }
+        }
+        // Hits inside unrelated words ("car" in "creditcard") only when nothing better matched.
+        if scored.contains(where: { $0.score < Self.insideWordScore }) {
+            scored.removeAll { $0.score >= Self.insideWordScore }
         }
         let result = scored.sorted { ($0.score, $0.index) < ($1.score, $1.index) }.map { names[$0.index] }
         lastQueryLock.withLock { lastQuery = (query, result) }
@@ -232,12 +297,17 @@ nonisolated final class IconSearch: @unchecked Sendable {
     func emoji(matching rawQuery: String) -> [Int] {
         let query = Self.normalize(rawQuery)
         guard !query.isEmpty else { return [] }
-        let meanings = related(to: query)
+        // Each word on its own too, so a folder name like "Cleaning Supplies" still finds emoji.
+        let terms = Self.terms(of: query)
+        let meanings = terms.map { related(to: $0) }
         var scored: [(index: Int, score: Double)] = []
         for (i, words) in emojiWords.enumerated() {
-            if words.joined(separator: " ").contains(query) {
+            let name = words.joined(separator: " ")
+            if name.contains(query) {
                 scored.append((i, 0))
-            } else if let distance = words.compactMap({ meanings[$0] }).min() {
+            } else if terms.count > 1, terms.contains(where: { name.contains($0) }) {
+                scored.append((i, 0.5))
+            } else if let distance = meanings.flatMap({ m in words.compactMap { m[$0] } }).min() {
                 scored.append((i, 1 + distance))
             }
         }

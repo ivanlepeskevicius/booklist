@@ -72,6 +72,58 @@ struct IconCatalogTests {
         #expect(results.count == Set(results).count)
     }
 
+    @Test("Emoji with capitals in their name are searchable (flags, Christmas tree)")
+    func emojiSearchIgnoresCase() {
+        #expect(catalog.searchEmoji("christmas").map(\.emoji).contains("🎄"))
+        #expect(catalog.searchEmoji("spain").map(\.emoji).contains("🇪🇸"))
+        #expect(catalog.searchEmoji("santa").map(\.emoji).contains("🎅"))
+    }
+
+    @Test("A query inside an old name doesn't match (playa ≠ airplayaudio)")
+    func oldNamesMatchFromWordStart() {
+        #expect(!catalog.searchSymbols("playa").contains { $0.hasPrefix("airplay") })
+        #expect(catalog.searchSymbols("airplayaudio").contains("airplay.audio"))
+    }
+
+    @Test("Matches inside unrelated words are dropped when better matches exist")
+    func insideWordHitsOnlyAsLastResort() {
+        let results = catalog.searchSymbols("art")
+        #expect(results.contains("paintpalette"))
+        #expect(!results.contains("heart"))                 // "art" inside "heart"
+        #expect(!results.contains("airplane.departure"))
+    }
+
+    /// The bundled file as generated, before `forSystem` adapts it to this Mac.
+    private func rawCatalog() throws -> IconCatalog {
+        let url = try #require(Bundle.main.url(forResource: "IconCatalog", withExtension: "json"))
+        return try JSONDecoder().decode(IconCatalog.self, from: Data(contentsOf: url))
+    }
+
+    @Test("On the deployment target, newer symbols are hidden and renamed ones keep their old name")
+    func catalogueOnDeploymentTarget() throws {
+        let raw = try rawCatalog()
+        let old = raw.forSystem(OperatingSystemVersion(majorVersion: 26, minorVersion: 4, patchVersion: 0))
+        let symbols = Set(old.symbolSections.flatMap(\.items))
+        let newer = Set(raw.symbolMinimumOS.keys)
+        #expect(symbols.isDisjoint(with: newer), "Symbols newer than 26.4 offered on 26.4")
+        #expect(symbols.contains("airplane.ticket"))
+        #expect(symbols.contains("building.columns"))
+        #expect(!symbols.contains("airplane.ticket.perforated"))
+        #expect(old.canonicalSymbol("airplane.ticket") == "airplane.ticket")
+        #expect(old.searchSymbols("ticket").contains("airplane.ticket"))
+        #expect(old.symbolAliases.values.allSatisfy { !newer.contains($0) }, "An alias points at a hidden symbol")
+    }
+
+    @Test("On macOS 27, renamed symbols appear under their new name only")
+    func catalogueOnNewerSystem() throws {
+        let raw = try rawCatalog()
+        let new = raw.forSystem(OperatingSystemVersion(majorVersion: 27, minorVersion: 2, patchVersion: 0))
+        let symbols = Set(new.symbolSections.flatMap(\.items))
+        #expect(symbols.contains("airplane.ticket.perforated"))
+        #expect(!symbols.contains("airplane.ticket"))
+        #expect(new.canonicalSymbol("airplane.ticket") == "airplane.ticket.perforated")
+    }
+
     @Test("Emoji are searchable by name")
     func emojiSearch() {
         let results = catalog.searchEmoji("dog").map(\.emoji)
@@ -138,6 +190,41 @@ struct IconCatalogTests {
         #expect(top("piano", 3).contains("pianokeys"))   // compound name split: piano + keys
     }
 
+    /// The tester's real folder names (tester: "for most of my folders there's no icon").
+    /// Each must show the expected icon among the first results; SF Symbols has no icon for
+    /// pants or rugs, so those get the nearest ones (hanger, sofa).
+    @Test("Folder names from the tester find a fitting icon first", arguments: [
+        ("Laundry", "washer"), ("Cleaning Supplies", "bubbles.and.sparkles"), ("Solar", "sun.max"),
+        ("Tops", "tshirt"), ("Dresses", "figure.stand.dress"), ("Skirts", "figure.stand.dress"),
+        ("Pants", "hanger"), ("Sweatpants", "hanger"), ("Underwear", "hanger"),
+        ("Plugins & VSTs", "pianokeys"), ("Rugs and Carpets", "sofa"), ("Lighting", "lamp.ceiling"),
+        ("Home and Interior Design", "sofa"), ("Future Home", "house"), ("Coats", "coat"),
+        ("Clothes", "tshirt"), ("Shoes", "shoe"), ("Books", "book"), ("Tools", "hammer"), ("DIY", "hammer"),
+    ])
+    func testerFolderNames(_ folder: String, _ expected: String) {
+        #expect(top(folder, 5).contains(expected), "\(folder): \(top(folder, 5))")
+    }
+
+    @Test("A word that is also a concept's icon shows that icon first (sun → sun.max, not clouds)")
+    func ownIconFirst() {
+        #expect(catalog.searchSymbols("sun").first == "sun.max")
+        #expect(catalog.searchSymbols("clock").first == "clock")
+    }
+
+    @Test("Joining words in folder names don't match everything (\"and\", \"&\")")
+    func stopWordsIgnored() {
+        // "and" used to match every symbol with "and" in its name (1,025 results).
+        let both = catalog.searchSymbols("Rugs and Carpets").count
+        #expect(both <= catalog.searchSymbols("rugs").count + catalog.searchSymbols("carpets").count)
+        #expect(!top("Plugins & VSTs", 10).contains { $0.hasPrefix("widget") })
+    }
+
+    @Test("Multi-word folder names find emoji by their words (Cleaning Supplies, Rugs and Carpets)")
+    func emojiMultiWord() {
+        #expect(catalog.searchEmoji("Fancy Dresses").map(\.emoji).contains("👗"))
+        #expect(catalog.searchEmoji("Jeans and Pants").map(\.emoji).contains("👖"))
+    }
+
     @Test("Half-typed words still find icons (\"clo\" → clock, \"pian\" → pianokeys)")
     func partialWords() {
         #expect(top("clo", 30).contains("clock"))
@@ -146,12 +233,13 @@ struct IconCatalogTests {
 
     @Test("Every icon word in the everyday-words list matches a real symbol")
     func conceptIconsExist() {
-        let parts = Set(catalog.symbolSections.flatMap(\.items).flatMap { name in
-            name.split(separator: ".").prefix(2).map(String.init)
-        })
+        let names = catalog.symbolSections.flatMap(\.items)
+        let parts = Set(names.flatMap { name in name.split(separator: ".").prefix(2).map(String.init) })
+        let fullNames = Set(names)
         for concept in IconSearch.concepts {
             for icon in concept.icons {
-                #expect(parts.contains(icon), "No symbol named \(icon)…")
+                // A word is a name's first or second part; a dotted value is a whole symbol name.
+                #expect(icon.contains(".") ? fullNames.contains(icon) : parts.contains(icon), "No symbol named \(icon)…")
             }
         }
     }

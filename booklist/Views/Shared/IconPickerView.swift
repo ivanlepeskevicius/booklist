@@ -30,6 +30,7 @@ struct IconPickerView: View {
                 }
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Choose icon")
             .popover(isPresented: $isShowingPopover) {
                 IconGridPopover(selectedIcon: $selectedIcon, search: $search) {
                     isShowingPopover = false
@@ -61,7 +62,8 @@ struct IconPickerView: View {
 @ViewBuilder
 func iconView(_ icon: String, size: CGFloat, color: Color = .primary) -> some View {
     if isSFSymbolName(icon) {
-        Image(systemName: icon)
+        // A symbol from a newer macOS (chosen on another Mac, then synced) would draw nothing.
+        Image(systemName: NSImage(systemSymbolName: icon, accessibilityDescription: nil) == nil ? "folder" : icon)
             .font(.system(size: size))
             .foregroundStyle(color)
     } else {
@@ -147,7 +149,8 @@ private struct IconGridPopover: View {
             .pickerStyle(.segmented)
             .padding(.horizontal, 12)
             .padding(.top, 12)
-            .onChange(of: mode) { search = "" }
+            // The search is kept: many subjects (pants, dresses, brooms) exist only as emoji, so
+            // switching tabs is how a fruitless symbol search continues.
 
             // Search bar
             HStack(spacing: 6) {

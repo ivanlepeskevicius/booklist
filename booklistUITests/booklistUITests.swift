@@ -515,6 +515,27 @@ final class UserFlowUITests: XCTestCase {
         XCTAssertEqual(window.title, "Inbox", "The content area didn't follow the sidebar back to Inbox")
     }
 
+    /// Many subjects exist only as emoji (dresses, pants, brooms): switching from Symbols to Emoji
+    /// must keep the search instead of making the user retype it.
+    @MainActor
+    func testIconSearchSurvivesTabSwitch() throws {
+        launch()
+        window.buttons["New Folder"].click()
+        let sheet = window.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "New Folder sheet didn't open")
+        sheet.buttons["Choose icon"].click()
+        let field = app.popovers.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Icon picker didn't open\n\(app.debugDescription)")
+        field.click()
+        field.typeText("dress")
+        app.popovers.radioButtons["Emoji"].click()
+        XCTAssertEqual(app.popovers.textFields.firstMatch.value as? String, "dress", "Switching to Emoji cleared the search")
+        XCTAssertTrue(app.popovers.staticTexts["👗"].waitForExistence(timeout: 3)
+                      || app.popovers.buttons["👗"].exists, "Emoji results for the kept search aren't shown\n\(app.popovers.firstMatch.debugDescription)")
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     /// Favorites: a heart on a wishlist item puts it in the Favorites section and the tag bar's
     /// heart chip filters any view to favorites. Both lists are memoized, so they must refresh.
     @MainActor
