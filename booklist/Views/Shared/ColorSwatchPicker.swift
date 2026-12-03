@@ -6,6 +6,12 @@ import SwiftUI
 struct ColorSwatchPicker: View {
     @Binding var colorHex: String
 
+    /// The exact color last chosen in the color panel. Handing the panel back the hex version
+    /// instead (rounded to 8-bit sRGB) made it recompute its crosshair on every slider move:
+    /// the crosshair crept as the color darkened, jumped to the centre at black (no hue left),
+    /// and jumped inward for vivid colors when the panel works in Display P3.
+    @State private var panelColor: Color?
+
     private let columns = Array(repeating: GridItem(.fixed(28), spacing: 8), count: 7)
 
     var body: some View {
@@ -27,8 +33,11 @@ struct ColorSwatchPicker: View {
                 ColorPicker(
                     "",
                     selection: Binding(
-                        get: { Color(hex: colorHex) },
-                        set: { newColor in colorHex = newColor.toHex() ?? "#8B8B8B" }
+                        get: { panelColor ?? Color(hex: colorHex) },
+                        set: { newColor in
+                            panelColor = newColor
+                            colorHex = newColor.toHex() ?? "#8B8B8B"
+                        }
                     ),
                     supportsOpacity: false
                 )
@@ -41,6 +50,10 @@ struct ColorSwatchPicker: View {
             .padding(.trailing, 20)
             .padding(.vertical, 8)
             .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+        }
+        // A swatch (or anything else) set a different color: show that one, not the panel's.
+        .onChange(of: colorHex) {
+            if let panelColor, panelColor.toHex() != colorHex { self.panelColor = nil }
         }
     }
 
