@@ -400,6 +400,17 @@ struct MasonryEstimateTests {
                                            title: nil, titleSize: 14, note: nil, noteSize: 12, showsDate: false) == 100)
     }
 
+    @Test("The folder line adds one 10 pt line, like the date")
+    func folderLine() {
+        func height(date: Bool, folder: Bool) -> CGFloat {
+            MasonryEstimate.cardHeight(width: 200, imageAspect: 2, hasImage: true, title: "T", titleSize: 12,
+                                       note: nil, noteSize: 14, showsDate: date, showsFolder: folder)
+        }
+        // One 13 pt line plus one 5 pt stack spacing.
+        #expect(abs(height(date: false, folder: true) - height(date: false, folder: false) - 18) < 0.01)
+        #expect(abs(height(date: true, folder: true) - height(date: true, folder: false) - 18) < 0.01)
+    }
+
     @Test("Text adds height but stops at the card's line limits")
     func textLimits() {
         let short = MasonryEstimate.textHeight("Hello", width: 200, fontSize: 12, maxLines: 5)

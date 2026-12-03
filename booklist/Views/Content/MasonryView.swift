@@ -16,6 +16,8 @@ struct MasonryView: View {
     let onRead: (Bookmark) -> Void
     @Binding var selectedIDs: Set<UUID>
     var showsUnfiledDot: Bool = false
+    /// The folder being viewed — cards show it as an icon in their folder line.
+    var viewedFolderID: UUID? = nil
 
     @Environment(\.modelContext) private var modelContext
     @Query private var allFolders: [Folder]
@@ -97,7 +99,7 @@ struct MasonryView: View {
                 hasImage: bookmark.selectedImageURL != nil,
                 title: showTitleOnCards ? bookmark.title : nil, titleSize: cardTitleSize,
                 note: bookmark.note, noteSize: cardNoteSize,
-                showsDate: showDateOnCards
+                showsDate: showDateOnCards, showsFolder: true
             )
         }
         return layout.place(heights: heights, itemWidth: width)
@@ -199,6 +201,7 @@ struct MasonryView: View {
             },
             shareBookmarks: shareTargets(for: item, selectedInOrder: selectedInOrder),
             showsUnfiledDot: showsUnfiledDot,
+            viewedFolderID: viewedFolderID,
             folders: allFolders,
             tags: allTags,
             fixedHeight: item.frame.height
@@ -401,7 +404,7 @@ nonisolated enum MasonryEstimate {
 
     static func cardHeight(width: CGFloat, imageAspect: CGFloat?, hasImage: Bool,
                            title: String?, titleSize: Double, note: String?, noteSize: Double,
-                           showsDate: Bool) -> CGFloat {
+                           showsDate: Bool, showsFolder: Bool = false) -> CGFloat {
         let image = hasImage ? min(500, width / max(0.1, imageAspect ?? defaultImageAspect)) : 100
         var lines: [CGFloat] = []
         let hasTitle = title.map { !$0.isEmpty } ?? false
@@ -410,6 +413,7 @@ nonisolated enum MasonryEstimate {
             lines.append(textHeight(note, width: width - 20, fontSize: noteSize, maxLines: 5) + (hasTitle ? titleNoteGap : 0))
         }
         if showsDate { lines.append(13) }
+        if showsFolder { lines.append(13) }    // same 10 pt line as the date
         guard !lines.isEmpty else { return image }
         return image + 20 + lines.reduce(0, +) + CGFloat(lines.count - 1) * 5
     }

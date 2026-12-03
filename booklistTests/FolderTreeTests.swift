@@ -8,6 +8,27 @@ private typealias Tag = booklist.Tag
 @Suite("FolderTree")
 struct FolderTreeTests {
 
+    // MARK: - FolderTree.path
+
+    @Suite("path")
+    struct PathTests {
+
+        @Test("A nested folder's path lists its parents, top level first")
+        func nested() throws {
+            let container = try ModelContainer(for: Bookmark.self, Folder.self, Tag.self,
+                                               configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            let ctx = ModelContext(container)
+            let clothes = Folder(name: "Clothes")
+            let shoes = Folder(name: "Shoes", parent: clothes)
+            let boots = Folder(name: "Boots", parent: shoes)
+            [clothes, shoes, boots].forEach(ctx.insert)
+
+            #expect(FolderTree.chain(of: boots).map(\.name) == ["Clothes", "Shoes", "Boots"])
+            #expect(FolderTree.path(of: clothes) == "Clothes")
+            #expect(FolderTree.path(of: boots) == "Clothes › Shoes › Boots")
+        }
+    }
+
     // MARK: - FolderTree.subtreeIDs
 
     @Suite("subtreeIDs")

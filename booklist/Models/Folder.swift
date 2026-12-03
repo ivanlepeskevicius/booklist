@@ -183,6 +183,24 @@ enum FolderTree {
         }
     }
 
+    /// The folder and its parents, top level first: Clothes, Shoes.
+    static func chain(of folder: Folder) -> [Folder] {
+        var chain = [folder]
+        var seen: Set<UUID> = [folder.id]
+        var current = folder
+        while let parent = current.parent, !seen.contains(parent.id) {
+            seen.insert(parent.id)
+            chain.append(parent)
+            current = parent
+        }
+        return chain.reversed()
+    }
+
+    /// "Clothes › Shoes" — the folder with its parents (same format as `flattened`).
+    static func path(of folder: Folder) -> String {
+        chain(of: folder).map(\.name).joined(separator: " › ")
+    }
+
     /// All folders in depth-first tree order (siblings by sortOrder), each with a
     /// "Parent › Child" path label — for folder picker menus.
     static func flattened(_ folders: [Folder]) -> [(folder: Folder, path: String)] {

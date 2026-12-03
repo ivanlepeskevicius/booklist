@@ -29,6 +29,8 @@ struct BookmarkCardView: View {
     var shareBookmarks: [Bookmark] = []
     /// Show the "not in a folder" dot. Only useful where filed and unfiled items are mixed (the All view).
     var showsUnfiledDot: Bool = false
+    /// The folder being viewed, if any: its part of the folder line is shown as its icon.
+    var viewedFolderID: UUID? = nil
     /// Offered in the context menu's "Move to Folder" / "Tags" submenus.
     var folders: [Folder] = []
     var tags: [Tag] = []
@@ -113,10 +115,8 @@ struct BookmarkCardView: View {
                 .overlay(alignment: .bottomLeading) {
                     if showsSelectionCheck { selectionCheck }
                 }
-            if hasCardBody {
-                cardBody
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            cardBody
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(height: fixedHeight, alignment: .top)
         .background(.background)
@@ -319,8 +319,38 @@ struct BookmarkCardView: View {
         return note
     }
 
-    private var hasCardBody: Bool {
-        showTitleOnCards || visibleNote != nil || showDateOnCards
+    /// Where the item lives — its folder path, or the sidebar item that lists it when unfiled —
+    /// so a parent folder's view shows what's already in a subfolder and a move is visible.
+    /// Inside a folder, that folder (and everything above it) is its icon: "[icon] › Shoes", or
+    /// just the icon for items directly in it.
+    @ViewBuilder
+    private var folderLine: some View {
+        if let folder = bookmark.collection {
+            let chain = FolderTree.chain(of: folder)
+            let fullPath = chain.map(\.name).joined(separator: " › ")
+            if let viewed = chain.firstIndex(where: { $0.id == viewedFolderID }) {
+                let rest = chain[(viewed + 1)...].map(\.name)
+                HStack(spacing: 3) {
+                    iconView(chain[viewed].icon.isEmpty ? "folder" : chain[viewed].icon, size: 10,
+                             color: Color(nsColor: .tertiaryLabelColor))
+                    if !rest.isEmpty { folderText("› " + rest.joined(separator: " › ")) }
+                }
+                .help(fullPath)
+            } else {
+                folderText(fullPath).help(fullPath)
+            }
+        } else {
+            folderText(bookmark.itemType == .wishlistItem ? "Wishlist" : "Inbox")
+        }
+    }
+
+    /// One line (MasonryEstimate counts it); long paths keep both ends readable.
+    private func folderText(_ text: String) -> some View {
+        Text(text)
+            .font(resolvedFont(size: 10))
+            .foregroundStyle(.tertiary)
+            .lineLimit(1)
+            .truncationMode(.middle)
     }
 
     private var cardBody: some View {
@@ -350,6 +380,8 @@ struct BookmarkCardView: View {
                     .font(resolvedFont(size: 10))
                     .foregroundStyle(.tertiary)
             }
+
+            folderLine
         }
         .padding(10)
     }

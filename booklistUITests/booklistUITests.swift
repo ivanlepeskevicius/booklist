@@ -411,6 +411,33 @@ final class UserFlowUITests: XCTestCase {
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "The item didn't leave the Inbox")
     }
 
+    /// Tester: cards should say which folder they're in, so a parent folder's view shows what's
+    /// already in a subfolder and a move is visible on the card at once.
+    @MainActor
+    func testCardShowsFolder() throws {
+        launch()
+        selectSidebar("All")
+        let title = window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        func cardShows(_ text: String) -> Bool {
+            window.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", text, text)).count > 0
+        }
+        XCTAssertTrue(cardShows("Inbox"), "An unfiled bookmark's card doesn't say Inbox\n\(window.debugDescription)")
+
+        title.rightClick()
+        app.menuItems["Move to Folder"].click()
+        app.menuItems["Design › Typography"].click()
+        XCTAssertTrue(waitUntil(timeout: 5) { cardShows("Design › Typography") },
+                      "The card didn't show its new folder after the move\n\(window.debugDescription)")
+
+        // Inside Design, Design itself is its icon: only the rest of the path is spelled out.
+        selectSidebar("Design")
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "The moved item isn't in its parent folder's view")
+        XCTAssertTrue(waitUntil(timeout: 5) { cardShows("› Typography") },
+                      "Inside Design the card should show \"› Typography\"\n\(window.debugDescription)")
+        XCTAssertFalse(cardShows("Design › Typography"), "The viewed folder's name is still repeated on the card")
+    }
+
     /// Organize mode: dependable buttons to reorder, nest and un-nest folders (drag & drop is finicky).
     @MainActor
     func testOrganizeFolders() throws {
