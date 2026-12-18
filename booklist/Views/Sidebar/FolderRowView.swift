@@ -7,13 +7,16 @@ import SwiftData
 struct FolderRowView: View {
     let folder: Folder
     let allFolders: [Folder]
+    /// Items directly in each folder (what the folder's own view shows), by folder ID.
+    let itemCounts: [UUID: Int]
     @Binding var selection: SidebarSelection?
     /// IDs already rendered by ancestor rows — stops infinite recursion if data is circular.
     private let seenIDs: Set<UUID>
 
-    init(folder: Folder, allFolders: [Folder], selection: Binding<SidebarSelection?>, seenIDs: Set<UUID> = []) {
+    init(folder: Folder, allFolders: [Folder], itemCounts: [UUID: Int], selection: Binding<SidebarSelection?>, seenIDs: Set<UUID> = []) {
         self.folder = folder
         self.allFolders = allFolders
+        self.itemCounts = itemCounts
         self._selection = selection
         self.seenIDs = seenIDs.union([folder.id])
     }
@@ -63,7 +66,7 @@ struct FolderRowView: View {
         } else {
             DisclosureGroup {
                 ForEach(children) { child in
-                    FolderRowView(folder: child, allFolders: allFolders, selection: $selection, seenIDs: seenIDs)
+                    FolderRowView(folder: child, allFolders: allFolders, itemCounts: itemCounts, selection: $selection, seenIDs: seenIDs)
                 }
             } label: {
                 folderLabel
@@ -75,7 +78,17 @@ struct FolderRowView: View {
 
     private var folderLabel: some View {
         Label {
-            Text(folder.name)
+            HStack {
+                Text(folder.name)
+                Spacer(minLength: 4)
+                // A plain number rather than a badge: badges (Inbox, Wishlist) mean "to file".
+                if let count = itemCounts[folder.id], count > 0 {
+                    Text(count, format: .number)
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .monospacedDigit()
+                }
+            }
         } icon: {
             if isSFSymbolName(folder.icon) {
                 Image(systemName: folder.icon)

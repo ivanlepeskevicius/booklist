@@ -38,6 +38,14 @@ struct SidebarView: View {
         allBookmarks.filter { $0.collection == nil && $0.itemType == .wishlistItem }.count
     }
 
+    private var folderItemCounts: [UUID: Int] {
+        var counts: [UUID: Int] = [:]
+        for bookmark in allBookmarks {
+            if let id = bookmark.collection?.id { counts[id, default: 0] += 1 }
+        }
+        return counts
+    }
+
     private var rootFolders: [Folder] {
         allFolders.filter { $0.parent == nil }
     }
@@ -105,8 +113,9 @@ struct SidebarView: View {
                     }
                 } else {
                     // Reordering and nesting are both handled by FolderRowView's drag & drop.
+                    let itemCounts = folderItemCounts
                     ForEach(rootFolders) { folder in
-                        FolderRowView(folder: folder, allFolders: allFolders, selection: $selection)
+                        FolderRowView(folder: folder, allFolders: allFolders, itemCounts: itemCounts, selection: $selection)
                     }
                 }
             } header: {

@@ -11,7 +11,7 @@ struct ImportView: View {
 
     // MARK: - State enums
 
-    private enum Source { case browser, arc }
+    private enum Source { case browser, arc, shop }
 
     private enum ViewState {
         case idle
@@ -28,6 +28,9 @@ struct ImportView: View {
     @State private var state:          ViewState = .idle
     @State private var arcURL:         String    = ""
     @State private var isDropTargeted: Bool      = false
+    @State private var showingShop:    Bool      = false
+    /// How many items the shop said the imported list has, to show when fewer were read.
+    @State private var shopListTotal:  Int?      = nil
 
     // MARK: - Review flow state
 
@@ -69,6 +72,12 @@ struct ImportView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(width: 520, height: 580)
+        .sheet(isPresented: $showingShop) {
+            ShopImportView { items, total in
+                shopListTotal = total
+                state = .preview(items)
+            }
+        }
         .sheet(isPresented: $showingNewFolder) {
             FolderFormView(mode: .add(parentID: nil)) { newFolder in
                 reviewFolderID = newFolder.id
@@ -147,12 +156,17 @@ struct ImportView: View {
             Picker("Source", selection: $source) {
                 Text("Browser").tag(Source.browser)
                 Text("Arc Folder").tag(Source.arc)
+                Text("Shop").tag(Source.shop)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 280)
+            .frame(maxWidth: 320)
 
-            if source == .browser { browserInputView } else { arcInputView }
+            switch source {
+            case .browser: browserInputView
+            case .arc:     arcInputView
+            case .shop:    shopInputView
+            }
 
             Spacer()
         }
@@ -220,6 +234,23 @@ struct ImportView: View {
         }
     }
 
+    private var shopInputView: some View {
+        VStack(spacing: 16) {
+            Text("Import your Amazon Saved for Later items and lists, or your AliExpress wishlist. The shop opens inside booklist — sign in there once, open the list, and import it.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 400)
+
+            Button("Select Store…") { showingShop = true }
+                .buttonStyle(.borderedProminent)
+
+            Text("Items you already saved are skipped, even if their link looks different.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
     // MARK: - Loading
 
     private func loadingView(message: String) -> some View {
@@ -235,8 +266,8 @@ struct ImportView: View {
     // MARK: - Preview
 
     private func previewView(bookmarks: [ImportService.ParsedBookmark]) -> some View {
-        let existingURLs = Set(existingBookmarks.map(\.url))
-        let newOnes  = bookmarks.filter { !existingURLs.contains($0.url) }
+        let existingKeys = existingProductKeys
+        let newOnes  = bookmarks.filter { !existingKeys.contains(ShopImport.productKey(for: $0.url)) }
         let skipped  = bookmarks.count - newOnes.count
 
         return VStack(spacing: 0) {
@@ -255,10 +286,22 @@ struct ImportView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
 
+            if source == .shop, let total = shopListTotal, total > bookmarks.count {
+                Label(
+                    "Amazon says this list has \(total) items, but only \(bookmarks.count) loaded. Import these, then open the list again, scroll to the very bottom yourself and import once more — items already saved are skipped.",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             Divider()
 
             List(bookmarks) { bm in
-                let isDuplicate = existingURLs.contains(bm.url)
+                let isDuplicate = existingKeys.contains(ShopImport.productKey(for: bm.url))
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(bm.title)
@@ -292,6 +335,12 @@ struct ImportView: View {
             Divider()
 
             HStack {
+                if source == .shop {
+                    folderPicker
+                        .frame(maxWidth: 220)
+                    Button("Import All \(newOnes.count)") { importAll(newOnes) }
+                        .disabled(newOnes.isEmpty)
+                }
                 Spacer()
                 Button("Review & Import \(newOnes.count) Bookmark\(newOnes.count == 1 ? "" : "s")") {
                     startReview(bookmarks)
@@ -335,36 +384,7 @@ struct ImportView: View {
                             Label("Add to", systemImage: "folder")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                            Menu {
-                                Button { reviewFolderID = nil } label: {
-                                    Label("Inbox (no folder)", systemImage: "tray")
-                                }
-                                Divider()
-                                ForEach(folderOptions, id: \.id) { option in
-                                    Button { reviewFolderID = option.id } label: {
-                                        Label(option.label, systemImage: option.icon)
-                                    }
-                                }
-                                if !folderOptions.isEmpty { Divider() }
-                                Button { showingNewFolder = true } label: {
-                                    Label("New Folder…", systemImage: "folder.badge.plus")
-                                }
-                            } label: {
-                                HStack {
-                                    let folder = reviewFolderID.flatMap { id in allFolders.first { $0.id == id } }
-                                    Label(
-                                        folder?.name ?? "Inbox",
-                                        systemImage: folder?.icon ?? "tray"
-                                    )
-                                    Spacer()
-                                    Image(systemName: "chevron.up.chevron.down")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(10)
-                                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-                            }
-                            .menuStyle(.borderlessButton)
+                            folderPicker
                         }
 
                         // Fetch spinner
@@ -464,6 +484,40 @@ struct ImportView: View {
                 .padding(.vertical, 14)
             }
         }
+    }
+
+    /// Folder menu shared by the review form and "Import All"; the choice is `reviewFolderID`.
+    private var folderPicker: some View {
+        Menu {
+            Button { showingNewFolder = true } label: {
+                Label("New Folder…", systemImage: "folder.badge.plus")
+            }
+            Divider()
+            Button { reviewFolderID = nil } label: {
+                Label("Inbox (no folder)", systemImage: "tray")
+            }
+            if !folderOptions.isEmpty { Divider() }
+            ForEach(folderOptions, id: \.id) { option in
+                Button { reviewFolderID = option.id } label: {
+                    Label(option.label, systemImage: option.icon)
+                }
+            }
+        } label: {
+            HStack {
+                let folder = reviewFolderID.flatMap { id in allFolders.first { $0.id == id } }
+                Label(
+                    folder?.name ?? "Inbox",
+                    systemImage: folder?.icon ?? "tray"
+                )
+                Spacer()
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(10)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .menuStyle(.borderlessButton)
     }
 
     private var reviewWishlistSection: some View {
@@ -621,8 +675,8 @@ struct ImportView: View {
     // MARK: - Review actions
 
     private func startReview(_ bookmarks: [ImportService.ParsedBookmark]) {
-        let existingURLs = Set(existingBookmarks.map(\.url))
-        reviewItems = bookmarks.filter { !existingURLs.contains($0.url) }
+        let existingKeys = existingProductKeys
+        reviewItems = bookmarks.filter { !existingKeys.contains(ShopImport.productKey(for: $0.url)) }
         reviewIndex = 0
         reviewSaved = 0
         guard !reviewItems.isEmpty else {
@@ -691,7 +745,8 @@ struct ImportView: View {
             imageURLs:        reviewImages,
             selectedImageURL: reviewSelectedImage,
             itemType:         reviewIsWishlist ? .wishlistItem : .bookmark,
-            price:            reviewIsWishlist && !reviewPrice.isEmpty ? reviewPrice : nil,
+            price:            reviewIsWishlist && !reviewPrice.isEmpty
+                                  ? PriceFormatter.normalized(reviewPrice, symbol: currencySymbol) : nil,
             collection:       folder,
             tags:             reviewTags
         )
@@ -712,6 +767,24 @@ struct ImportView: View {
         advance()
     }
 
+    /// Shop imports: saves every new item into the chosen folder without the per-item review.
+    private func importAll(_ items: [ImportService.ParsedBookmark]) {
+        let folder = reviewFolderID.flatMap { id in allFolders.first { $0.id == id } }
+        let saved = ShopImport.saveAll(items, to: folder, in: modelContext, currencySymbol: currencySymbol)
+        state = .done(imported: saved.count, skipped: 0)
+
+        // Keep the photos locally, one at a time so a long list doesn't flood the network.
+        Task {
+            for bookmark in saved {
+                guard let remote = bookmark.selectedImageURL, let url = URL(string: remote),
+                      url.scheme == "https" || url.scheme == "http" else { continue }
+                if let local = try? await ImageStore.download(from: url), bookmark.isAlive {
+                    bookmark.selectedImageURL = local
+                }
+            }
+        }
+    }
+
     private func skipCurrentItem() {
         advance()
     }
@@ -729,6 +802,12 @@ struct ImportView: View {
     }
 
     // MARK: - Helpers
+
+    /// Saved items as duplicate-check keys — Amazon items by product ID, so a product saved
+    /// from a long or differently-formatted link still counts as already saved.
+    private var existingProductKeys: Set<String> {
+        Set(existingBookmarks.map { ShopImport.productKey(for: $0.url) })
+    }
 
     private var folderOptions: [(id: UUID, label: String, icon: String)] {
         var result: [(id: UUID, label: String, icon: String)] = []
