@@ -212,4 +212,54 @@ struct ReleaseSafetyTests {
         try context.save()
         #expect(try context.fetchCount(FetchDescriptor<Bookmark>()) == 41)
     }
+
+    @Test("A library written by 1.7 opens with Trash and price watch fields intact")
+    func opensLibraryFrom1_7() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fixture-1.7-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let storeURL = folder.appendingPathComponent("default.store")
+        #expect(!LibraryFixture_1_7.storeData.isEmpty)
+        try LibraryFixture_1_7.storeData.write(to: storeURL)
+
+        let container = try ModelContainer(for: booklistApp.schema, configurations: ModelConfiguration(url: storeURL))
+        let context = ModelContext(container)
+        let bookmarks = try context.fetch(FetchDescriptor<Bookmark>())
+        #expect(bookmarks.count == 40)
+        #expect(try context.fetchCount(FetchDescriptor<Folder>()) == 3)
+        #expect(try context.fetchCount(FetchDescriptor<Tag>()) == 2)
+
+        let byTitle = Dictionary(uniqueKeysWithValues: bookmarks.map { ($0.title, $0) })
+        let base = Date(timeIntervalSince1970: 1_790_000_000)
+        func day(_ n: Int, plus seconds: Double) -> Date { base.addingTimeInterval(Double(n) * 86_400 + seconds) }
+        let wish = try #require(byTitle["Fixture 5"])
+        #expect(wish.itemType == .wishlistItem && wish.price == "€5.99" && wish.tags.map(\.name) == ["want-to-buy"])
+        #expect(wish.selectedImageURL == "https://fixture.example/5/a.jpg")
+        let nested = try #require(byTitle["Fixture 2"])
+        #expect(nested.collection?.name == "UI Components" && nested.collection?.parent?.name == "Design")
+        #expect(byTitle["Fixture 3"]?.note == "Note line 1\nNote line 2 for 3")
+        #expect(byTitle["Fixture 7"]?.isPinned == true)
+        #expect(byTitle["Fixture 6"]?.lastOpenedDate == day(6, plus: 3600))
+        #expect(bookmarks.filter { $0.noteFormatted != nil }.count == 5)
+        let formatted = try #require(byTitle["Fixture 8"])
+        let shown = RichNote.text(note: formatted.note, formatted: formatted.noteFormatted, base: .body)
+        let bold = try #require(shown.runs.first { String(shown[$0.range].characters) == "Bold" })
+        #expect(RichNote.style(of: bold.font).bold)
+        #expect(bookmarks.filter(\.isArchived).count == 4 && byTitle["Fixture 9"]?.archivedDate == day(9, plus: 7200))
+        #expect(byTitle["Fixture 11"]?.rediscoverKeptDate == day(11, plus: 10800))
+
+        // 1.6 Trash and 1.7 price watch.
+        #expect(bookmarks.filter(\.isTrashed).map(\.title).sorted() == ["Fixture 13", "Fixture 17", "Fixture 26"])
+        #expect(byTitle["Fixture 13"]?.deletedDate == day(13, plus: 14400))
+        #expect(bookmarks.filter(\.isPriceWatched).map(\.title).sorted() == ["Fixture 10", "Fixture 15", "Fixture 20", "Fixture 5"])
+        #expect(byTitle["Fixture 5"]?.priceWatchedDate == day(5, plus: 18000))
+        #expect(byTitle["Fixture 5"]?.priceCheckedDate == day(5, plus: 21600))
+        #expect(byTitle["Fixture 20"]?.priceCheckedDate == nil)
+        #expect(byTitle["Fixture 10"]?.priceDropFrom == "€14.99" && byTitle["Fixture 10"]?.hasPriceDrop == true)
+        #expect(byTitle["Fixture 15"]?.priceDropPending == "€12.50")
+
+        context.insert(Bookmark(title: "Added after update", url: "https://new.example"))
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<Bookmark>()) == 41)
+    }
 }

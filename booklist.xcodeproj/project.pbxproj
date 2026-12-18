@@ -23,6 +23,7 @@
 		175B6EA730A78F9A0075ED21 /* ItemPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175B6EA630A78F9A0075ED21 /* ItemPreviewTests.swift */; };
 		175B6F3430AA19120075ED21 /* LibraryFixture_1_3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175B6F3330AA19120075ED21 /* LibraryFixture_1_3.swift */; };
 		175B6F3630AA19120075ED21 /* LibraryFixture_1_5.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175B6F3530AA19120075ED21 /* LibraryFixture_1_5.swift */; };
+		175B6F3830AA19120075ED21 /* LibraryFixture_1_7.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175B6F3730AA19120075ED21 /* LibraryFixture_1_7.swift */; };
 		178314BA2F97650300922140 /* booklist share.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 178314AE2F97650300922140 /* booklist share.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		178E71452FB70B0C002D66E9 /* FolderTreeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 178E71442FB70B0C002D66E9 /* FolderTreeTests.swift */; };
 		178E71492FB7DBD4002D66E9 /* MasonryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 178E71482FB7DBD4002D66E9 /* MasonryTests.swift */; };
@@ -92,6 +93,7 @@
 		175B6EA630A78F9A0075ED21 /* ItemPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemPreviewTests.swift; sourceTree = "<group>"; };
 		175B6F3330AA19120075ED21 /* LibraryFixture_1_3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFixture_1_3.swift; sourceTree = "<group>"; };
 		175B6F3530AA19120075ED21 /* LibraryFixture_1_5.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFixture_1_5.swift; sourceTree = "<group>"; };
+		175B6F3730AA19120075ED21 /* LibraryFixture_1_7.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFixture_1_7.swift; sourceTree = "<group>"; };
 		1783145A2F94F46300922140 /* booklist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = booklist.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		178314AE2F97650300922140 /* booklist share.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "booklist share.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		178314D92FA153BE00922140 /* booklistTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = booklistTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -257,6 +259,7 @@
 				175B6EA630A78F9A0075ED21 /* ItemPreviewTests.swift */,
 				175B6F3330AA19120075ED21 /* LibraryFixture_1_3.swift */,
 				175B6F3530AA19120075ED21 /* LibraryFixture_1_5.swift */,
+				175B6F3730AA19120075ED21 /* LibraryFixture_1_7.swift */,
 			);
 			path = booklistTests;
 			sourceTree = "<group>";
@@ -457,6 +460,7 @@
 				AA22000000000001AABB0001 /* booklistTests.swift in Sources */,
 				175B6F3430AA19120075ED21 /* LibraryFixture_1_3.swift in Sources */,
 				175B6F3630AA19120075ED21 /* LibraryFixture_1_5.swift in Sources */,
+				175B6F3830AA19120075ED21 /* LibraryFixture_1_7.swift in Sources */,
 				178E71492FB7DBD4002D66E9 /* MasonryTests.swift in Sources */,
 				17141628308754DE00517B3B /* AmazonParsingTests.swift in Sources */,
 				17DB627E308628030090B616 /* ViewModeMemoryTests.swift in Sources */,
@@ -669,7 +673,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklist;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -713,7 +717,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklist;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -745,7 +749,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "lepi.booklist.booklist-share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -777,7 +781,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "lepi.booklist.booklist-share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -798,7 +802,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklist.booklistTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -818,7 +822,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklist.booklistTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -838,7 +842,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.4;
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklistUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -861,7 +865,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.4;
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklistUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;

@@ -1,6 +1,6 @@
 # Roadmap — booklist
 
-_Created: 2026-12-18 · Last updated: 2026-12-18_
+_Created: 2026-12-18 · Last updated: 2026-12-19_
 
 This is the working plan for the next features. When something unexpected comes up (tester bug,
 new idea, a feature that grows bigger than planned) come back here, write it down in the right
@@ -154,7 +154,7 @@ go of today. Picks are fetched by ID (the daily choice is the only full-library 
 libraries stay fast. UI tests use their own `uiTest.`-prefixed keys, reset each launch — they
 share this Mac's real defaults and would otherwise choose the real library's picks for the day.
 
-**1.5 release:** ✅ fixture `LibraryFixture_1_5` added · ✅ tests green · ✅ beta 1.5 (1) built (check-beta: OK to send) · ⬜ upgrade rehearsal (Ivan, separate macOS user) · ⬜ sent · ⬜ feedback
+**1.5 release:** ✅ fixture `LibraryFixture_1_5` added · ✅ tests green · ✅ beta 1.5 (1) built (check-beta: OK to send) · superseded by 1.7 (1), never sent
 
 ---
 
@@ -204,7 +204,7 @@ nothing stored, no model change); closing the sheet doesn't stop a check. Only l
 (not wishlist items — shops block bots too often — and not archived items). No automated test
 against real sites: results depend on the network.
 
-**1.6 release:** ⬜ tests green · ⬜ beta · ⬜ feedback
+**1.6 release:** shipped inside beta 1.7 (1)
 
 ---
 
@@ -260,7 +260,7 @@ Leroy Merlin €298.43 → €276.75; many went up). Two things to handle:
 - Amazon's page price can be a different offer/variant than when saved (all 3 checked differed).
   Drops only, plus the threshold, limit the damage; a false drop is still possible.
 
-**1.7 release:** ⬜ fixture `LibraryFixture_1_7` · ✅ tests green · ⬜ beta · ⬜ feedback
+**1.7 release:** ✅ fixture `LibraryFixture_1_7` · ✅ tests green · ✅ beta 1.7 (1) built (check-beta vs 1.3 (6): OK to send; includes 1.5 + 1.6) · ⬜ upgrade rehearsal 1.3 (6) → 1.7 (1) (Ivan) · ⬜ sent · ⬜ feedback
 
 ---
 
