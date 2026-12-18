@@ -30,6 +30,20 @@ func launchBooklist(extraArguments: [String] = [], windowTimeout: TimeInterval =
     return app
 }
 
+/// A sidebar row's name as the user sees it. Folders show their item count, and rows with
+/// subfolders expose name and count as one label ("Design, 1"); separate count texts ("2") are
+/// returned as-is so callers can skip them with `isSidebarCount`.
+func sidebarName(_ element: some XCUIElementAttributes) -> String {
+    let text = element.label.isEmpty ? (element.value as? String ?? "") : element.label
+    if let range = text.range(of: #", \d+$"#, options: .regularExpression) {
+        return String(text[..<range.lowerBound])
+    }
+    return text
+}
+
+/// A folder's item count shown as its own text.
+func isSidebarCount(_ name: String) -> Bool { !name.isEmpty && name.allSatisfy(\.isNumber) }
+
 /// Drags folders in the sidebar several times in a row — the bug was "first move works,
 /// later ones don't". Runs the real app with `-uiTesting` (in-memory sample data, sync off),
 /// so the user's library and sync file are never touched.
@@ -95,9 +109,7 @@ final class FolderDragUITests: XCTestCase {
         return texts.element(boundBy: index)
     }
 
-    private func displayedName(_ element: XCUIElement) -> String {
-        element.label.isEmpty ? (element.value as? String ?? "") : element.label
-    }
+    private func displayedName(_ element: XCUIElement) -> String { sidebarName(element) }
 
     /// Drops at the top edge, centre or bottom edge of the target row's label — the drop
     /// zones are the top quarter / middle / bottom quarter of the row.
@@ -127,7 +139,7 @@ final class FolderDragUITests: XCTestCase {
         var names: [String] = []
         func walk(_ node: XCUIElementSnapshot) {
             if node.elementType == .staticText {
-                let name = node.label.isEmpty ? (node.value as? String ?? "") : node.label
+                let name = sidebarName(node)
                 if Self.sampleFolders.contains(name) { names.append(name) }
             }
             node.children.forEach(walk)
@@ -236,7 +248,7 @@ final class StressUITests: XCTestCase {
         let sidebar = app.outlines.firstMatch
         let texts = sidebar.staticTexts
         guard let index = texts.allElementsBoundByIndex.firstIndex(where: {
-            ($0.label.isEmpty ? ($0.value as? String ?? "") : $0.label) == name
+            sidebarName($0) == name
         }) else { return }   // collapsed subfolder — skip rather than fail
         texts.element(boundBy: index).click()
     }
@@ -336,10 +348,46 @@ final class UserFlowUITests: XCTestCase {
         let title = window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10), window.debugDescription)
         title.click()
+        // Deleting asks first; Cancel leaves the item alone.
         app.typeKey(.delete, modifierFlags: .command)
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "⌘⌫ didn't delete the selected card")
+        let dialog = window.sheets.firstMatch
+        XCTAssertTrue(dialog.waitForExistence(timeout: 5), "⌘⌫ didn't ask for confirmation\n\(window.debugDescription)")
+        dialog.buttons["Cancel"].click()
+        XCTAssertTrue(dialog.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(title.exists, "Cancel deleted the card")
+
+        app.typeKey(.delete, modifierFlags: .command)
+        XCTAssertTrue(dialog.waitForExistence(timeout: 5))
+        dialog.buttons["Move to Trash"].click()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Move to Trash didn't remove the card")
         app.typeKey("z", modifierFlags: .command)
         XCTAssertTrue(title.waitForExistence(timeout: 5), "⌘Z didn't bring the card back")
+    }
+
+    @MainActor
+    func testTrash() throws {
+        launch()
+        let title = window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        title.rightClick()
+        contextMenuItem("Delete").click()   // Edit › Delete has the same name
+        let dialog = window.sheets.firstMatch
+        XCTAssertTrue(dialog.waitForExistence(timeout: 5), "Delete didn't ask for confirmation")
+        XCTAssertTrue(waitForText(in: dialog, containing: "after 30 days", timeout: 2) || hasText(in: dialog, containing: "Trash"),
+                      dialog.debugDescription)
+        dialog.buttons["Move to Trash"].click()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+
+        selectSidebar("Trash")
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "Deleted item isn't in the Trash\n\(window.debugDescription)")
+        title.rightClick()
+        XCTAssertTrue(contextMenuItem("Delete Immediately").exists, "No Delete Immediately in the Trash")
+        contextMenuItem("Restore").click()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Restored item stayed in the Trash")
+        XCTAssertTrue(waitForText(in: window, containing: "Trash is empty", timeout: 5))
+
+        selectSidebar("Inbox")
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "Restored item isn't back in the Inbox")
     }
 
     /// The edit panel edits a draft and saves it after a pause and on Done — the note must still
@@ -409,6 +457,53 @@ final class UserFlowUITests: XCTestCase {
         moveMenu.click()
         app.menuItems["Reading"].click()
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "The item didn't leave the Inbox")
+
+        // No confirmation, but a note says what happened — and Undo puts it back.
+        XCTAssertTrue(waitForText(in: window, containing: "to Reading", timeout: 3),
+                      "No note after moving\n\(window.debugDescription)")
+        window.buttons["Undo"].click()
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "Undo didn't bring the item back to the Inbox")
+    }
+
+    /// Filing the last Inbox items shows the celebration message (the confetti itself is hidden
+    /// from accessibility, so the message is what the test can see).
+    @MainActor
+    func testInboxZero() throws {
+        launch()   // opens on the Inbox: two sample links
+        let title = window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        title.click()
+        app.typeKey("a", modifierFlags: .command)
+        XCTAssertTrue(window.staticTexts["2 selected"].waitForExistence(timeout: 3), window.debugDescription)
+        window.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Move to' OR title == 'Move to'")).firstMatch.click()
+        app.menuItems["Reading"].click()
+
+        XCTAssertTrue(waitForText(in: window, containing: "All caught up 🎉", timeout: 5),
+                      "No celebration after emptying the Inbox\n\(window.debugDescription)")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "⌘Z didn't bring the items back")
+    }
+
+    /// A fresh install gets the welcome and the starter items; an ordinary launch gets neither.
+    @MainActor
+    func testFirstLaunchWelcome() throws {
+        launch(["-firstLaunch"])
+        let sheet = window.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "No welcome on a first launch\n\(window.debugDescription)")
+        XCTAssertTrue(waitForText(in: sheet, containing: "Welcome to booklist", timeout: 3))
+        XCTAssertTrue(waitForText(in: sheet, containing: "import", timeout: 3), "The welcome doesn't mention import")
+        sheet.buttons["Get Started"].click()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "Get Started didn't close the welcome")
+        XCTAssertTrue(window.staticTexts.matching(titlePredicate("Getting Things Done")).firstMatch.waitForExistence(timeout: 5),
+                      "No starter items in the Inbox\n\(window.debugDescription)")
+        XCTAssertFalse(window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch.exists,
+                       "Developer sample data was added on top of the starter items")
+
+        app.terminate()
+        launch()
+        XCTAssertTrue(window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(window.sheets.firstMatch.exists, "The welcome showed on an ordinary launch")
     }
 
     /// Tester: cards should say which folder they're in, so a parent folder's view shows what's
@@ -477,7 +572,7 @@ final class UserFlowUITests: XCTestCase {
         // Found by position, like FolderDragUITests: predicate queries on the rebuilt sidebar
         // don't re-resolve reliably. Normal rows put the name in label (with subfolders) or value.
         let texts = sidebar.staticTexts
-        let names = texts.allElementsBoundByIndex.map { $0.label.isEmpty ? ($0.value as? String ?? "") : $0.label }
+        let names = texts.allElementsBoundByIndex.map { sidebarName($0) }.filter { !isSidebarCount($0) }
         XCTAssertTrue(names.contains("Reading") == false, "Reading should be inside (collapsed) Music: \(names)")
         let index = try XCTUnwrap(names.firstIndex(of: "Music"), "Folders missing after Done: \(names)")
         XCTAssertEqual(Array(names.drop { $0 != "Music" }.prefix(3)), ["Music", "Jazz", "Design"])
@@ -518,11 +613,11 @@ final class UserFlowUITests: XCTestCase {
         func selectedRows() -> [String] {
             sidebar.outlineRows.allElementsBoundByIndex
                 .filter(\.isSelected)
-                .map { row in row.staticTexts.allElementsBoundByIndex.map { $0.label.isEmpty ? ($0.value as? String ?? "") : $0.label }.joined(separator: ",") }
+                .map { row in row.staticTexts.allElementsBoundByIndex.map { sidebarName($0) }.filter { !isSidebarCount($0) }.joined(separator: ",") }
         }
 
         // Open Design and select its subfolder Typography.
-        let design = sidebar.outlineRows.containing(NSPredicate(format: "label == 'Design' OR value == 'Design'")).firstMatch
+        let design = sidebar.outlineRows.containing(NSPredicate(format: "label == 'Design' OR value == 'Design' OR label BEGINSWITH 'Design, '")).firstMatch
         XCTAssertTrue(design.waitForExistence(timeout: 10))
         selectSidebar("Design")
         settle()
@@ -597,6 +692,166 @@ final class UserFlowUITests: XCTestCase {
         XCTAssertTrue(waitForText(in: window, containing: "No favorites yet", timeout: 5))
     }
 
+    /// Read state: links start unread (sample data skips the launch clean slate), the Unread chip
+    /// filters, and Mark as Read / Unread from the context menu. Wishlist items never count.
+    @MainActor
+    func testReadState() throws {
+        launch()
+        selectSidebar("All")
+        let link = window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch
+        let product = window.staticTexts.matching(titlePredicate("Sony WH-1000XM5")).firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        XCTAssertTrue(product.exists)
+
+        let chip = window.buttons["Unread"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "No Unread chip with unread links\n\(window.debugDescription)")
+        chip.click()
+        XCTAssertTrue(product.waitForNonExistence(timeout: 5), "A wishlist item counted as unread")
+        XCTAssertTrue(link.exists, "An unread link was filtered out")
+
+        link.rightClick()
+        app.menuItems["Mark as Read"].click()
+        XCTAssertTrue(link.waitForNonExistence(timeout: 5), "A read link stayed in the Unread filter")
+
+        chip.click()
+        XCTAssertTrue(link.waitForExistence(timeout: 5), "Turning the chip off didn't show everything again")
+        link.rightClick()
+        XCTAssertTrue(app.menuItems["Mark as Unread"].waitForExistence(timeout: 5), "Read link offers no Mark as Unread")
+        app.menuItems["Mark as Unread"].click()
+        chip.click()
+        XCTAssertTrue(link.waitForExistence(timeout: 5), "Marked unread, but not in the Unread filter")
+        chip.click()
+    }
+
+    /// Archive takes an item out of the Inbox (and its searches) into Archive; Bring Back returns it.
+    @MainActor
+    func testArchive() throws {
+        launch()   // opens on the Inbox
+        let link = window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        link.rightClick()
+        app.menuItems["Archive"].click()
+        XCTAssertTrue(link.waitForNonExistence(timeout: 5), "Archived item stayed in the Inbox")
+
+        // Not found by searching outside the Archive.
+        selectSidebar("All")
+        app.typeKey("f", modifierFlags: .command)
+        app.typeText("SwiftUI")
+        XCTAssertTrue(waitForText(in: window, containing: "No results", timeout: 5),
+                      "Search outside the Archive found an archived item\n\(window.debugDescription)")
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey(.delete, modifierFlags: [])
+
+        selectSidebar("Archive")
+        XCTAssertTrue(link.waitForExistence(timeout: 5), "Archived item isn't in the Archive\n\(window.debugDescription)")
+        link.rightClick()
+        app.menuItems["Bring Back"].click()
+        XCTAssertTrue(link.waitForNonExistence(timeout: 5), "Brought-back item stayed in the Archive")
+        XCTAssertTrue(waitForText(in: window, containing: "Nothing archived", timeout: 5))
+
+        selectSidebar("Inbox")
+        XCTAssertTrue(link.waitForExistence(timeout: 5), "Brought-back item isn't back in the Inbox")
+    }
+
+    @MainActor
+    func testTidyUpMergesDuplicates() throws {
+        launch()
+        // Same page as the sample "SwiftUI by Example", with a tracking tag (Save Link allows it).
+        let sheet = openCapture()
+        paste("https://www.hackingwithswift.com/quick-start/swiftui/?utm_source=newsletter", into: sheet.textFields["Paste a link…"])
+        XCTAssertTrue(sheet.buttons["Save Bookmark"].waitForExistence(timeout: 10))
+        app.typeKey(.return, modifierFlags: .command)
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Capture didn't close")
+
+        app.typeKey("t", modifierFlags: [.command, .shift])   // File › Tidy Up… (the menu bar isn't clickable in UI tests)
+        let tidy = window.sheets.firstMatch
+        XCTAssertTrue(tidy.waitForExistence(timeout: 5), "Tidy Up didn't open")
+        XCTAssertTrue(waitForText(in: tidy, containing: "1 link is saved more than once", timeout: 5),
+                      "Duplicate not found\n\(tidy.debugDescription)")
+        tidy.buttons["Merge"].click()
+        XCTAssertTrue(waitForText(in: tidy, containing: "No duplicates found", timeout: 5),
+                      "Merge didn't remove the copy\n\(tidy.debugDescription)")
+        tidy.buttons["Done"].click()
+        XCTAssertTrue(tidy.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch.waitForExistence(timeout: 5),
+                      "The kept copy is gone")
+    }
+
+    /// Ivan: in the Inbox strip, after acting on two picks the third never showed up.
+    @MainActor
+    func testRediscoverStripShowsEveryPick() throws {
+        launch()
+        XCTAssertTrue(waitForText(in: window, containing: "Remember this?", timeout: 10))
+        func settle() { RunLoop.current.run(until: Date().addingTimeInterval(0.8)) }
+        var seen: [String] = []
+        for action in ["Keep", "Let Go", "Keep"] {
+            settle()
+            // The strip's title is the first text after "Remember this?".
+            let texts = window.staticTexts.allElementsBoundByIndex.map { sidebarName($0) }
+            let index = try XCTUnwrap(texts.firstIndex(of: "Remember this?"),
+                                      "Strip gone after \(seen)\n\(window.debugDescription)")
+            seen.append(texts[index + 1])
+            window.buttons.matching(NSPredicate(format: "label == %@", action)).firstMatch.click()
+        }
+        settle()
+        XCTAssertEqual(Set(seen).count, 3, "The strip didn't show three different picks: \(seen)")
+        XCTAssertFalse(hasText(in: window, containing: "Remember this?"), "Strip still showing after three picks")
+    }
+
+    /// Rediscover: one pick at a time on top of the Inbox, three on the Rediscover page; once
+    /// they're all kept or let go of, "That's all for today" — and the Inbox strip goes away.
+    @MainActor
+    func testRediscover() throws {
+        launch()   // Inbox; the sample library has three links saved 2+ weeks ago, never opened
+        XCTAssertTrue(waitForText(in: window, containing: "Remember this?", timeout: 10),
+                      "No Rediscover strip in the Inbox\n\(window.debugDescription)")
+
+        selectSidebar("Rediscover")
+        let keep = window.buttons.matching(NSPredicate(format: "label == 'Keep'"))
+        XCTAssertTrue(keep.firstMatch.waitForExistence(timeout: 5), window.debugDescription)
+        XCTAssertEqual(keep.count, 3, "Rediscover should offer three links")
+
+        // Rows slide away when done: wait for the list to settle before the next click.
+        func settle() { RunLoop.current.run(until: Date().addingTimeInterval(0.6)) }
+        keep.firstMatch.click()
+        XCTAssertTrue(waitUntil(timeout: 5) { keep.count == 2 }, "A kept link stayed in today's list")
+        settle()
+        window.buttons.matching(NSPredicate(format: "label == 'Let Go'")).firstMatch.click()
+        XCTAssertTrue(waitUntil(timeout: 5) { keep.count == 1 }, "A let-go link stayed in today's list\n\(window.debugDescription)")
+        settle()
+        keep.firstMatch.click()
+        XCTAssertTrue(waitForText(in: window, containing: "That's all for today", timeout: 5),
+                      "No end message after the last pick\n\(window.debugDescription)")
+        // The sample library has nothing else old enough, so a new batch says so.
+        window.buttons["Show More"].click()
+        XCTAssertTrue(waitForText(in: window, containing: "You've seen everything for today", timeout: 5),
+                      "Show More didn't report there's nothing left\n\(window.debugDescription)")
+
+        selectSidebar("Inbox")
+        XCTAssertTrue(window.staticTexts.matching(titlePredicate("SwiftUI by Example")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(hasText(in: window, containing: "Remember this?"), "The strip stayed after today's picks were done")
+    }
+
+    /// ⇧⌘K toggles the floating Keyboard Shortcuts panel; it lists the real shortcuts.
+    @MainActor
+    func testShortcutsPanel() throws {
+        launch()
+        // UI tests launch the app in the background, and utility panels hide while their app
+        // isn't active — a click in the window activates it.
+        selectSidebar("All")
+        app.typeKey("k", modifierFlags: [.command, .shift])
+        let panel = app.windows["Keyboard Shortcuts"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "⇧⌘K didn't open the panel\n\(app.debugDescription)")
+        XCTAssertTrue(hasText(in: panel, containing: "Mark as read / unread"), panel.debugDescription)
+        XCTAssertTrue(hasText(in: panel, containing: "⇧⌘U"), panel.debugDescription)
+        // Keys from different sections of the same column end at the same right edge.
+        let search = panel.staticTexts["⌘F"].frame, read = panel.staticTexts["⇧⌘U"].frame
+        XCTAssertEqual(search.maxX, read.maxX, accuracy: 1, "Keys don't line up across sections")
+
+        app.typeKey("k", modifierFlags: [.command, .shift])
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "⇧⌘K didn't hide the panel again")
+    }
+
     /// The list view shows copies of the bookmarks' values (for scrolling speed) — an edit must
     /// still show up in its row, and select / delete / undo must work on rows.
     @MainActor
@@ -626,6 +881,9 @@ final class UserFlowUITests: XCTestCase {
         window.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@",
                                                 "Edited in the list", "Edited in the list")).firstMatch.click()
         app.typeKey(.delete, modifierFlags: .command)
+        let dialog = window.sheets.firstMatch
+        XCTAssertTrue(dialog.waitForExistence(timeout: 5), "⌘⌫ didn't ask for confirmation")
+        dialog.buttons["Move to Trash"].click()
         XCTAssertTrue(waitUntil(timeout: 5) { !self.hasText(in: self.window, containing: "Edited in the list") },
                       "⌘⌫ didn't delete the selected row")
         app.typeKey("z", modifierFlags: .command)
@@ -741,6 +999,12 @@ final class UserFlowUITests: XCTestCase {
         NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", prefix, prefix)
     }
 
+    /// The open context menu's item — the menu bar has items with the same names (Edit › Delete).
+    private func contextMenuItem(_ title: String) -> XCUIElement {
+        let matches = app.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex
+        return matches.first(where: \.isHittable) ?? app.menuItems[title].firstMatch
+    }
+
     private func openCapture() -> XCUIElement {
         app.typeKey("t", modifierFlags: .command)
         let sheet = window.sheets.firstMatch
@@ -751,8 +1015,8 @@ final class UserFlowUITests: XCTestCase {
     private func selectSidebar(_ name: String) {
         let texts = app.outlines.firstMatch.staticTexts
         guard let index = texts.allElementsBoundByIndex.firstIndex(where: {
-            ($0.label.isEmpty ? ($0.value as? String ?? "") : $0.label) == name
-        }) else { return XCTFail("\(name) not in the sidebar") }
+            sidebarName($0) == name
+        }) else { return XCTFail("\(name) not in the sidebar\n\(app.outlines.firstMatch.debugDescription)") }
         texts.element(boundBy: index).click()
     }
 
@@ -788,7 +1052,7 @@ final class HangRepro: XCTestCase {
         let sections = (ProcessInfo.processInfo.environment["REPRO_SECTIONS"] ?? "Wishlist All").split(separator: " ").map(String.init)
         for section in sections {
             let texts = app.outlines.firstMatch.staticTexts
-            if let index = texts.allElementsBoundByIndex.firstIndex(where: { ($0.label.isEmpty ? ($0.value as? String ?? "") : $0.label) == section }) {
+            if let index = texts.allElementsBoundByIndex.firstIndex(where: { sidebarName($0) == section }) {
                 texts.element(boundBy: index).click()
             }
             let point = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))

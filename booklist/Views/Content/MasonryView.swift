@@ -19,7 +19,7 @@ struct MasonryView: View {
     /// The folder being viewed — cards show it as an icon in their folder line.
     var viewedFolderID: UUID? = nil
 
-    @Environment(\.modelContext) private var modelContext
+    @Environment(TrashRequest.self) private var trashRequest
     @Query private var allFolders: [Folder]
     @Query(sort: \Tag.name) private var allTags: [Tag]
     @AppStorage("cardSizeScale") private var cardSizeScale = 1.0
@@ -269,14 +269,12 @@ struct MasonryView: View {
     }
 
     private func open(_ bookmark: Bookmark) {
-        guard let url = URL(string: bookmark.url) else { return }
-        bookmark.lastOpenedDate = Date()
-        NSWorkspace.shared.open(url)
+        BookmarkBulkActions.open([bookmark])
     }
 
+    /// Asks first (ContentAreaView shows the dialog and clears the selection when confirmed).
     private func delete(_ targets: [Bookmark]) {
-        selectedIDs.subtract(targets.map(\.id))
-        BookmarkBulkActions.delete(targets, from: modelContext)
+        trashRequest.ask(targets)
     }
 }
 

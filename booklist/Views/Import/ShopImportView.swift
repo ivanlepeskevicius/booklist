@@ -215,7 +215,8 @@ struct ShopImportView: View {
             defer { isReading = false }
             do {
                 let parsed = try await readItems(kind)
-                let keys = Set(library.map { ShopImport.productKey(for: $0.url) })
+                // Not items in the Trash: they're about to go, so the shop copy is the one to keep.
+                let keys = Set(library.filter { !$0.isTrashed }.map { ShopImport.productKey(for: $0.url) })
                 let targets = ShopImport.removalTargets(pageItems: parsed.items, libraryKeys: keys)
                 if targets.ids.isEmpty {
                     message = parsed.items.isEmpty

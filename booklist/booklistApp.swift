@@ -181,38 +181,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// @AppStorage, so the menu and the toolbar stay in sync automatically.
 private struct LibraryCommands: Commands {
     @FocusedBinding(\.showingImport) private var showingImport
+    @FocusedBinding(\.showingTidyUp) private var showingTidyUp
     @AppStorage("viewMode")      private var viewMode      = ViewMode.masonry
     @AppStorage("cardSizeScale") private var cardSizeScale = 1.0
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
             Button("Import Bookmarks…") { showingImport = true }
-                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .keyboardShortcut(AppShortcuts.importBookmarks)
                 .disabled(showingImport == nil)
+            Button("Tidy Up…") { showingTidyUp = true }
+                .keyboardShortcut(AppShortcuts.tidyUp)
+                .disabled(showingTidyUp == nil)
         }
 
         CommandGroup(before: .toolbar) {
             Picker("View As", selection: $viewMode) {
                 Text("Masonry").tag(ViewMode.masonry)
-                    .keyboardShortcut("1", modifiers: .command)
+                    .keyboardShortcut(AppShortcuts.masonry)
                 Text("List").tag(ViewMode.list)
-                    .keyboardShortcut("2", modifiers: .command)
+                    .keyboardShortcut(AppShortcuts.list)
             }
             .pickerStyle(.inline)
 
             Divider()
 
-            // "=" rather than "+": on most layouts "+" needs Shift, so ⌘+ wouldn't fire reliably.
             Button("Larger Cards") {
                 if let next = CardSize.step(from: cardSizeScale, larger: true) { cardSizeScale = next }
             }
-            .keyboardShortcut("=", modifiers: .command)
+            .keyboardShortcut(AppShortcuts.largerCards)
             .disabled(viewMode != .masonry || CardSize.step(from: cardSizeScale, larger: true) == nil)
 
             Button("Smaller Cards") {
                 if let next = CardSize.step(from: cardSizeScale, larger: false) { cardSizeScale = next }
             }
-            .keyboardShortcut("-", modifiers: .command)
+            .keyboardShortcut(AppShortcuts.smallerCards)
             .disabled(viewMode != .masonry || CardSize.step(from: cardSizeScale, larger: false) == nil)
 
             Divider()
@@ -235,6 +238,21 @@ private struct ShowMainWindowButton: View {
         Button(title) {
             appDelegate.openMainWindow = { openWindow(id: AppDelegate.mainWindowID) }
             appDelegate.bringUpMainWindow(thenCapture: thenCapture)
+        }
+    }
+}
+
+/// Help › Welcome to booklist: shows the first-launch welcome again.
+private struct ShowWelcomeButton: View {
+    let appDelegate: AppDelegate
+
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Welcome to booklist") {
+            appDelegate.openMainWindow = { openWindow(id: AppDelegate.mainWindowID) }
+            appDelegate.bringUpMainWindow(thenCapture: false)
+            UserDefaults.standard.set(true, forKey: Welcome.pendingKey)
         }
     }
 }
@@ -330,6 +348,9 @@ struct booklistApp: App {
                     if SyncService.isEnabled {
                         _ = try? SyncService.importIfNewer(context: sharedModelContainer.mainContext)
                     }
+                    // Before the DEBUG sample data, which would otherwise make the library look used.
+                    let isFirstLaunch = Welcome.runIfNeeded(context: sharedModelContainer.mainContext)
+                    Rediscover.resetForUITests()
                     #if DEBUG
                     // Populate sample data only when sync isn't configured.
                     if LaunchMode.stressItems > 0 {
@@ -339,6 +360,10 @@ struct booklistApp: App {
                     }
                     #endif
                     AmazonImageRepair.runIfNeeded(context: sharedModelContainer.mainContext)
+                    // After the sync import, so a snapshot from an older version can't bring the dots back.
+                    ReadStateCleanSlate.runIfNeeded(context: sharedModelContainer.mainContext)
+                    // After the backup and sync import: items past the Trash setting go for good.
+                    Trash.emptyExpired(context: sharedModelContainer.mainContext)
                     // Launch-time imports aren't user actions — don't let ⌘Z revert them.
                     let context = sharedModelContainer.mainContext
                     try? context.save()
@@ -350,7 +375,10 @@ struct booklistApp: App {
                         let imageURLs = bookmarks.flatMap { $0.imageURLs + [$0.selectedImageURL].compactMap { $0 } }
                         await StorageCleanup.run(referencedImageFiles: StorageCleanup.referencedFiles(imageURLs))
                     }
-                    BackupFolderPrompt.runIfNeeded(context: context)
+                    // One thing at a time: a brand-new user gets the welcome now, the backup question next launch.
+                    if !isFirstLaunch {
+                        BackupFolderPrompt.runIfNeeded(context: context)
+                    }
                     #if DEBUG
                     await ProfileDriver.run(context: context)
                     #endif
@@ -372,7 +400,20 @@ struct booklistApp: App {
                     LibraryRecovery.runInteractively(into: sharedModelContainer.mainContext)
                 }
             }
+            CommandGroup(after: .help) {
+                ShortcutsPanelToggle()
+                ShowWelcomeButton(appDelegate: appDelegate)
+            }
         }
+
+        // Floats beside the main window while the user tries the keys; esc or its close button
+        // dismiss it. Its own View-menu item is replaced by the Help item above.
+        UtilityWindow("Keyboard Shortcuts", id: AppShortcuts.panelID) {
+            ShortcutsPanel()
+        }
+        .commandsRemoved()
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
 
         MenuBarExtra {
             ShowMainWindowButton(title: "Open booklist", appDelegate: appDelegate)

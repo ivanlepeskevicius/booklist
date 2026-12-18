@@ -59,6 +59,28 @@ final class Bookmark {
         set { isPinned = newValue }
     }
 
+    /// Read state only means something for links — a product isn't "read" — so wishlist items are
+    /// never unread. Stored in `isRead`, which the model had from the start: no data model change.
+    var isUnread: Bool {
+        get { !isRead && itemType == .bookmark }
+        set { isRead = !newValue }
+    }
+
+    /// When the user archived ("let go of") this item; nil = active. Archived items keep their
+    /// folder, so unarchiving puts them back where they were. Added in 1.5 (optional: older
+    /// libraries open without migration code).
+    var archivedDate: Date?
+    var isArchived: Bool { archivedDate != nil }
+
+    /// When the user chose "Keep" for this item in Rediscover — it stays out of Rediscover for a
+    /// while. nil = never kept. Added in 1.5.
+    var rediscoverKeptDate: Date?
+
+    /// When the user deleted this item: it sits in the Trash until then + the retention setting
+    /// (`Trash`), then it's deleted for good. nil = not in the Trash. Added in 1.6.
+    var deletedDate: Date?
+    var isTrashed: Bool { deletedDate != nil }
+
     /// The folder this bookmark belongs to. nil = lives in Inbox.
     var collection: Folder?
 
@@ -92,6 +114,29 @@ final class Bookmark {
         self.dateAdded = Date()
         self.isPinned = false
         self.isRead = false
+    }
+}
+
+/// One-time "clean slate" for libraries from before read/unread was shown (1.4): `isRead` was
+/// never set, so every existing item would suddenly look unread. Marks them all read once; only
+/// items saved afterwards start unread.
+enum ReadStateCleanSlate {
+    nonisolated static let doneKey = "readStateCleanSlateDone"
+
+    static func runIfNeeded(context: ModelContext) {
+        guard !LaunchMode.isUITesting, !LaunchMode.isHostingTests else { return }
+        run(context: context, defaults: .standard)
+    }
+
+    /// Returns the number of items changed.
+    @discardableResult
+    static func run(context: ModelContext, defaults: UserDefaults) -> Int {
+        guard !defaults.bool(forKey: doneKey) else { return 0 }
+        let unread = ((try? context.fetch(FetchDescriptor<Bookmark>())) ?? []).filter { !$0.isRead }
+        unread.forEach { $0.isRead = true }
+        if !unread.isEmpty { try? context.save() }
+        defaults.set(true, forKey: doneKey)
+        return unread.count
     }
 }
 

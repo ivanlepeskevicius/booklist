@@ -119,12 +119,18 @@ struct BookmarkSnap: Codable {
     let isRead:          Bool
     let collectionID:    UUID?
     let tagIDs:          [UUID]
+    /// 1.5+. Optional so older sync files and backups still decode.
+    var archivedDate:       Date? = nil
+    var rediscoverKeptDate: Date? = nil
+    /// 1.6+ (Trash).
+    var deletedDate:        Date? = nil
 
     private enum CodingKeys: String, CodingKey {
         case id, title, url, pageDescription, note, noteFormatted, faviconURL
         case imageURLs, selectedImageURL, itemType, price
         case dateAdded, lastOpenedDate, isPinned, isRead
         case collectionID, tagIDs
+        case archivedDate, rediscoverKeptDate, deletedDate
     }
 
     nonisolated func encode(to encoder: any Encoder) throws {
@@ -146,6 +152,9 @@ struct BookmarkSnap: Codable {
         try c.encode(isRead,          forKey: .isRead)
         try c.encodeIfPresent(collectionID,     forKey: .collectionID)
         try c.encode(tagIDs,          forKey: .tagIDs)
+        try c.encodeIfPresent(archivedDate,       forKey: .archivedDate)
+        try c.encodeIfPresent(rediscoverKeptDate, forKey: .rediscoverKeptDate)
+        try c.encodeIfPresent(deletedDate,        forKey: .deletedDate)
     }
 }
 
@@ -169,5 +178,8 @@ extension BookmarkSnap {
         isRead          = try c.decode(Bool.self,     forKey: .isRead)
         collectionID    = try c.decodeIfPresent(UUID.self, forKey: .collectionID)
         tagIDs          = try c.decode([UUID].self,   forKey: .tagIDs)
+        archivedDate       = try c.decodeIfPresent(Date.self, forKey: .archivedDate)
+        rediscoverKeptDate = try c.decodeIfPresent(Date.self, forKey: .rediscoverKeptDate)
+        deletedDate        = try c.decodeIfPresent(Date.self, forKey: .deletedDate)
     }
 }

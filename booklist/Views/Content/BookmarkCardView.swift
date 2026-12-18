@@ -97,6 +97,8 @@ struct BookmarkCardView: View {
                             }
                         }
                         .padding(8)
+                    } else if bookmark.isUnread {
+                        unreadBadge
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -194,6 +196,27 @@ struct BookmarkCardView: View {
             .background(color, in: Circle())
     }
 
+    /// Top-left of the image (free on links: the cart/heart badges are wishlist-only). A label, not
+    /// a dot, so it can't be mistaken for the top-right status dots. Clicking it marks the link read.
+    private var unreadBadge: some View {
+        Button {
+            BookmarkBulkActions.setUnread([bookmark], to: false)
+        } label: {
+            Text("Unread")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(Color.blue, in: Capsule())
+                .shadow(color: .black.opacity(0.2), radius: 1.5)
+                .padding(8)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Click to mark as read")
+        .accessibilityLabel("Unread. Mark as read")
+    }
+
     private func statusDot(_ color: Color, help: String) -> some View {
         Circle()
             .fill(color)
@@ -215,6 +238,8 @@ struct BookmarkCardView: View {
         Button("Edit") { onManage() }
         let targets = shareBookmarks.isEmpty ? [bookmark] : shareBookmarks
         FavoriteMenuButton(targets: targets)
+        ReadStateMenuButton(targets: targets)
+        ArchiveMenuButton(targets: targets)
         BookmarkOrganizeMenu(targets: targets, folders: folders, tags: tags)
         let shareTitle = targets.count == 1 ? targets[0].title : "\(targets.count) Items"
         ShareLink(
@@ -225,7 +250,7 @@ struct BookmarkCardView: View {
                   systemImage: "square.and.arrow.up")
         }
         Divider()
-        Button(targets.count == 1 ? "Delete" : "Delete \(targets.count) Items", role: .destructive) {
+        Button(deleteLabel(targets), role: .destructive) {
             onDelete(targets)
         }
     }
@@ -412,7 +437,19 @@ struct BookmarkCardView: View {
         }
         actions.append(HoverAction(icon: "arrow.up.right.square", label: "Open", action: onOpen))
         actions.append(HoverAction(icon: "slider.horizontal.3", label: "Edit", action: onManage))
-        actions.append(HoverAction(icon: "trash", label: "Delete (⌘Z to undo)", color: .red) { onDelete([bookmark]) })
+        if bookmark.isTrashed {
+            actions.append(HoverAction(icon: "arrow.uturn.backward", label: "Restore") {
+                BookmarkBulkActions.restoreFromTrash([bookmark])
+            })
+            actions.append(HoverAction(icon: "trash", label: "Delete Immediately", color: .red) { onDelete([bookmark]) })
+        } else {
+            let isArchived = bookmark.isArchived
+            actions.append(HoverAction(icon: isArchived ? "arrow.uturn.backward" : "archivebox",
+                                       label: isArchived ? "Bring back" : "Archive (not deleted)") {
+                BookmarkBulkActions.setArchived([bookmark], to: !isArchived)
+            })
+            actions.append(HoverAction(icon: "trash", label: "Move to Trash", color: .red) { onDelete([bookmark]) })
+        }
         return actions
     }
 

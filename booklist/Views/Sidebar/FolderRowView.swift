@@ -41,9 +41,7 @@ struct FolderRowView: View {
                 let idSet = Set(items.flatMap { $0.ids })
                 guard !idSet.isEmpty else { return false }
                 if let bookmarks = try? modelContext.fetch(FetchDescriptor<Bookmark>()) {
-                    bookmarks
-                        .filter { idSet.contains($0.id) }
-                        .forEach { $0.collection = folder }
+                    MoveNote.shared.move(bookmarks.filter { idSet.contains($0.id) }, to: folder)
                 }
                 return true
             } isTargeted: { isBookmarkDropTargeted = $0 }

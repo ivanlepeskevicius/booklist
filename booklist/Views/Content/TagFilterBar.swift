@@ -11,6 +11,8 @@ struct TagFilterBar: View {
     @Binding var selectedTagIDs: Set<UUID>
     /// The "Favorites" chip, shown first. nil = no chip (the view has no favorites).
     var favoritesOnly: Binding<Bool>? = nil
+    /// The "Unread" chip, after Favorites. nil = no chip (the view has no unread links).
+    var unreadOnly: Binding<Bool>? = nil
 
     @State private var isExpanded = false
 
@@ -46,6 +48,7 @@ struct TagFilterBar: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     if let favoritesOnly { favoritesChip(favoritesOnly) }
+                    if let unreadOnly { unreadChip(unreadOnly) }
                     if used.isEmpty && !unused.isEmpty {
                         Text("No tags in this view")
                             .font(.caption)
@@ -63,6 +66,7 @@ struct TagFilterBar: View {
             HStack(alignment: .top, spacing: 8) {
                 FlowLayout(spacing: 6) {
                     if let favoritesOnly { favoritesChip(favoritesOnly) }
+                    if let unreadOnly { unreadChip(unreadOnly) }
                     if used.isEmpty {
                         Text("No tags in this view")
                             .font(.caption)
@@ -135,6 +139,22 @@ struct TagFilterBar: View {
         }
         .buttonStyle(.plain)
         .help(isOn.wrappedValue ? "Show everything" : "Show only favorites")
+    }
+
+    private func unreadChip(_ isOn: Binding<Bool>) -> some View {
+        Button {
+            isOn.wrappedValue.toggle()
+        } label: {
+            Label("Unread", systemImage: isOn.wrappedValue ? "circle.fill" : "circle")
+                .font(.caption)
+                .fontWeight(isOn.wrappedValue ? .semibold : .regular)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(isOn.wrappedValue ? Color.blue : Color.blue.opacity(0.12), in: Capsule())
+                .foregroundStyle(isOn.wrappedValue ? .white : Color.blue)
+        }
+        .buttonStyle(.plain)
+        .help(isOn.wrappedValue ? "Show everything" : "Show only unread links")
     }
 
     /// Outlined and muted: visibly a tag, but clearly not one that filters this view.

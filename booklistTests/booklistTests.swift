@@ -6,3 +6,392 @@
 //
 
 // Placeholder — individual test suites are in separate files.
+
+import Testing
+import SwiftUI
+import SwiftData
+@testable import booklist
+
+@Suite("Keyboard shortcuts panel")
+struct ShortcutsPanelTests {
+
+    @Test("Shortcuts are written the Mac way: ⌃⌥⇧⌘ order, symbols for special keys")
+    func display() {
+        #expect(AppShortcuts.display(AppShortcuts.toggleRead) == "⇧⌘U")
+        #expect(AppShortcuts.display(AppShortcuts.deleteSelected) == "⌘⌫")
+        #expect(AppShortcuts.display(AppShortcuts.saveCapture) == "⌘↩")
+        #expect(AppShortcuts.display(AppShortcuts.smallerCards) == "⌘−")
+        #expect(AppShortcuts.display(KeyboardShortcut("b", modifiers: [.command, .option, .control])) == "⌃⌥⌘B")
+    }
+
+    @Test("No two actions share the same keys")
+    func noDuplicateKeys() {
+        let sections = AppShortcuts.sections(globalCapture: "⌃⌥⌘B", captureKey: "t")
+        // The note editor is a separate context (⌘I/⌘U mean bold/underline only while typing).
+        let keys = sections.filter { $0.title != "Writing notes" }.flatMap(\.entries).map(\.keys)
+        #expect(Set(keys).count == keys.count, "Duplicate: \(keys)")
+    }
+
+    @Test("Capture lines follow the user's settings")
+    func captureEntriesFollowSettings() {
+        let custom = AppShortcuts.sections(globalCapture: nil, captureKey: "none")[0].entries
+        #expect(custom.first?.keys.hasPrefix("Not set") == true)
+        #expect(!custom.contains { $0.action == "Save a link" }, "In-window capture turned off but still listed")
+
+        let standard = AppShortcuts.sections(globalCapture: "⌃⌥⌘B", captureKey: "t")[0].entries
+        #expect(standard.contains(AppShortcuts.Entry(action: "Save a link", keys: "⌘T")))
+    }
+}
+
+@Suite("Inbox zero")
+struct InboxZeroTests {
+
+    @Test("Celebrates only the step from something left to nothing left, while on the Inbox",
+          arguments: [
+            (Optional(1), Optional(0), true),
+            (Optional(12), Optional(0), true),
+            (Optional(0), Optional(0), false),     // already empty
+            (nil, Optional(0), false),             // navigated to an empty Inbox / launched into it
+            (Optional(3), Optional(1), false),     // still items left
+            (Optional(2), nil, false),             // left the Inbox
+            (Optional(0), Optional(1), false),     // a new save arrived
+          ])
+    func rule(previous: Int?, current: Int?, expected: Bool) {
+        #expect(InboxZero.shouldCelebrate(from: previous, to: current) == expected)
+    }
+
+    @Test("Flakes launch from a bottom corner, rise, then drift down slowly")
+    func flakeMotion() throws {
+        for size in [CGSize(width: 1000, height: 800), CGSize(width: 700, height: 450)] {
+        for flake in Particle.makeBurst(count: 40) {
+            let start = try #require(flake.position(at: 0, in: size))
+            #expect(start.x == (flake.fromLeft ? 0 : size.width))
+            #expect(start.y == size.height)
+            #expect(flake.position(at: -0.1, in: size) == nil, "Drawn before its launch")
+
+            let apexTime = flake.apexTime(in: size)
+            let apex = try #require(flake.position(at: apexTime, in: size))
+            #expect(apex.y < size.height * 0.8, "Didn't rise far enough to be seen")
+            #expect(apex.y > 0, "Left the top of the window")
+
+            let later = try #require(flake.position(at: apexTime + 1, in: size))
+            #expect(abs((later.y - apex.y) - flake.fallSpeed) < 0.001, "Not drifting at its fall speed")
+        }
+        }
+    }
+}
+
+@Suite("First-launch welcome") @MainActor
+struct WelcomeTests {
+
+    @Test("Only a brand-new user gets the welcome", arguments: [
+        (true,  false, false, true),    // fresh install
+        (false, false, false, false),   // a library is already there
+        (true,  true,  false, false),   // ran before (emptied their library, or saw the welcome)
+        (true,  false, true,  false),   // sync on: the library is about to arrive from the sync file
+    ])
+    func rule(libraryIsEmpty: Bool, ranBefore: Bool, syncEnabled: Bool, expected: Bool) {
+        #expect(Welcome.isFirstLaunch(libraryIsEmpty: libraryIsEmpty, ranBefore: ranBefore,
+                                      syncEnabled: syncEnabled) == expected)
+    }
+
+    @Test("Starter items: three unread links in the Inbox, an empty folder to file them into")
+    func starterItems() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        Welcome.insertStarterItems(into: context)
+
+        let bookmarks = try context.fetch(FetchDescriptor<Bookmark>())
+        let folders = try context.fetch(FetchDescriptor<Folder>())
+        #expect(bookmarks.count == 3)
+        #expect(bookmarks.allSatisfy { $0.collection == nil && $0.isUnread && $0.note != nil })
+        #expect(folders.map(\.name) == ["Reading"])
+        #expect(folders.first?.bookmarks.isEmpty == true)
+        // The "this is a sample" note is the newest, so it's first in the Inbox.
+        let newest = bookmarks.max { $0.dateAdded < $1.dateAdded }
+        #expect(newest?.note?.contains("sample") == true)
+    }
+}
+
+@Suite("Rediscover") @MainActor
+struct RediscoverTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private let day: TimeInterval = 86_400
+
+    private func item(added daysAgo: Double, opened: Double? = nil, kept: Double? = nil,
+                      isLink: Bool = true, archived: Bool = false) -> Rediscover.Item {
+        Rediscover.Item(id: UUID(), isLink: isLink, isArchived: archived,
+                        dateAdded: now.addingTimeInterval(-daysAgo * day),
+                        lastOpened: opened.map { now.addingTimeInterval(-$0 * day) },
+                        kept: kept.map { now.addingTimeInterval(-$0 * day) })
+    }
+
+    @Test("Only forgotten items: saved 2+ weeks ago, not opened in 90 days, not kept in 60, not archived")
+    func candidates() {
+        #expect(Rediscover.isCandidate(item(added: 30), now: now))
+        #expect(Rediscover.isCandidate(item(added: 200, opened: 120), now: now))
+        #expect(Rediscover.isCandidate(item(added: 200, kept: 70), now: now))
+        #expect(!Rediscover.isCandidate(item(added: 5), now: now), "too new")
+        #expect(!Rediscover.isCandidate(item(added: 200, opened: 30), now: now), "opened recently")
+        #expect(!Rediscover.isCandidate(item(added: 200, kept: 10), now: now), "kept recently")
+        #expect(Rediscover.isCandidate(item(added: 200, isLink: false), now: now), "wishlist items too")
+        #expect(!Rediscover.isCandidate(item(added: 200, archived: true), now: now), "already let go")
+    }
+
+    @Test("Three picks a day, the same all day, different on another day")
+    func dailyPicks() {
+        let ids = (0..<40).map { _ in UUID() }
+        let monday = Rediscover.pick(from: ids, day: "2027-01-04")
+        #expect(monday.count == Rediscover.perDay)
+        #expect(Rediscover.pick(from: ids.reversed(), day: "2027-01-04") == monday, "order of the library mustn't matter")
+        #expect(Rediscover.pick(from: ids, day: "2027-01-05") != monday)
+        #expect(Rediscover.pick(from: Array(ids.prefix(2)), day: "2027-01-04").count == 2)
+    }
+
+    @Test("A pick is done once opened or kept today, or let go of")
+    func done() {
+        #expect(!Rediscover.isDone(item(added: 30), today: now))
+        #expect(Rediscover.isDone(item(added: 30, opened: 0), today: now))
+        #expect(Rediscover.isDone(item(added: 30, kept: 0), today: now))
+        #expect(Rediscover.isDone(item(added: 30, archived: true), today: now))
+        #expect(!Rediscover.isDone(item(added: 300, opened: 100), today: now))
+    }
+
+    @Test("Today's picks are remembered: acting on one doesn't pull in a replacement")
+    func picksAreRemembered() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        for index in 0..<6 {
+            let bookmark = Bookmark(title: "Old \(index)", url: "https://example.com/\(index)")
+            bookmark.dateAdded = now.addingTimeInterval(-30 * day)
+            context.insert(bookmark)
+        }
+        let defaults = try #require(UserDefaults(suiteName: "RediscoverTests-\(UUID().uuidString)"))
+
+        let picks = Rediscover.todaysPicks(context: context, now: now, defaults: defaults)
+        #expect(picks.count == 3)
+        Rediscover.keep(picks[0], now: now)
+        Rediscover.letGo(picks[1])
+        #expect(picks[0].rediscoverKeptDate == now)
+        #expect(picks[1].isArchived)
+
+        let later = Rediscover.todaysPicks(context: context, now: now.addingTimeInterval(3600), defaults: defaults)
+        #expect(later.map(\.id) == picks.map(\.id))
+        #expect(later.filter { !Rediscover.isDone(Rediscover.item($0), today: now) }.count == 1)
+
+        // Tomorrow: fresh picks, without the kept or archived ones.
+        let tomorrow = Rediscover.todaysPicks(context: context, now: now.addingTimeInterval(day), defaults: defaults)
+        #expect(!tomorrow.contains { $0.id == picks[0].id || $0.id == picks[1].id })
+    }
+
+    @Test("Three links and three wishlist items; Show More brings new ones until none are left")
+    func batches() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        for index in 0..<7 {
+            let link = Bookmark(title: "Link \(index)", url: "https://example.com/\(index)")
+            link.dateAdded = now.addingTimeInterval(-30 * day)
+            context.insert(link)
+        }
+        for index in 0..<4 {
+            let item = Bookmark(title: "Item \(index)", url: "https://shop.example/\(index)", itemType: .wishlistItem)
+            item.dateAdded = now.addingTimeInterval(-30 * day)
+            context.insert(item)
+        }
+        let defaults = try #require(UserDefaults(suiteName: "RediscoverBatches-\(UUID().uuidString)"))
+
+        let first = Rediscover.todaysPicks(context: context, now: now, defaults: defaults)
+        #expect(first.map(\.itemType) == [.bookmark, .bookmark, .bookmark, .wishlistItem, .wishlistItem, .wishlistItem])
+
+        #expect(Rediscover.showMore(context: context, now: now, defaults: defaults))
+        let second = Rediscover.todaysPicks(context: context, now: now, defaults: defaults)
+        #expect(second.filter { $0.itemType == .bookmark }.count == 3)
+        #expect(second.filter { $0.itemType == .wishlistItem }.count == 1, "only one wishlist item left")
+        #expect(Set(first.map(\.id)).isDisjoint(with: second.map(\.id)), "never one already shown today")
+
+        #expect(Rediscover.showMore(context: context, now: now, defaults: defaults))
+        #expect(Rediscover.todaysPicks(context: context, now: now, defaults: defaults).count == 1)
+        #expect(!Rediscover.showMore(context: context, now: now, defaults: defaults))
+        #expect(Rediscover.todaysPicks(context: context, now: now, defaults: defaults).isEmpty)
+
+        // A new day starts over with a fresh first batch.
+        #expect(Rediscover.todaysPicks(context: context, now: now.addingTimeInterval(day), defaults: defaults).count == 6)
+    }
+
+    @Test("Items in the Trash are never picked")
+    func trashedNotPicked() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let trashed = Bookmark(title: "Trashed", url: "https://example.com/t")
+        trashed.dateAdded = now.addingTimeInterval(-30 * day)
+        trashed.deletedDate = now
+        context.insert(trashed)
+        let defaults = try #require(UserDefaults(suiteName: "RediscoverTrash-\(UUID().uuidString)"))
+        #expect(Rediscover.todaysPicks(context: context, now: now, defaults: defaults).isEmpty)
+    }
+
+    @Test("The Inbox strip moves to the next pick after Open, Keep and Let Go, then hides")
+    func stripSequence() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        for index in 0..<5 {
+            let bookmark = Bookmark(title: "Old \(index)", url: "https://example.com/\(index)")
+            bookmark.dateAdded = Date().addingTimeInterval(-30 * day)
+            context.insert(bookmark)
+        }
+        let defaults = try #require(UserDefaults(suiteName: "RediscoverStrip-\(UUID().uuidString)"))
+        // What the strip shows: the first of today's picks not done yet.
+        func shown() -> Bookmark? {
+            Rediscover.todaysPicks(context: context, defaults: defaults)
+                .first { !Rediscover.isDone(Rediscover.item($0), today: Date()) }
+        }
+        let picks = Rediscover.todaysPicks(context: context, defaults: defaults)
+        #expect(picks.count == 3)
+
+        #expect(shown()?.id == picks[0].id)
+        BookmarkBulkActions.markOpened(picks[0])        // Open, without launching a browser
+        #expect(shown()?.id == picks[1].id)
+        Rediscover.keep(picks[1])
+        #expect(shown()?.id == picks[2].id)
+        Rediscover.letGo(picks[2])
+        #expect(shown() == nil)
+    }
+}
+
+@Suite("Tidy Up") @MainActor
+struct TidyUpTests {
+
+    @Test("Same link after cleanup: scheme, www, trailing slash, fragment, tracking parameters", arguments: [
+        ("https://www.example.com/post/", "http://example.com/post"),
+        ("https://example.com/post#comments", "https://example.com/post"),
+        ("https://example.com/post?utm_source=x&utm_medium=y", "https://example.com/post"),
+        ("https://example.com/watch?v=abc&fbclid=123", "https://EXAMPLE.com/watch?v=abc"),
+        ("https://www.amazon.es/Some-Name/dp/B0C9QK5QC9/ref=sr_1_1", "https://amazon.es/dp/B0C9QK5QC9?psc=1"),
+    ])
+    func sameLink(_ a: String, _ b: String) {
+        #expect(TidyUp.duplicateKey(for: a) == TidyUp.duplicateKey(for: b))
+    }
+
+    @Test("Different pages stay different", arguments: [
+        ("https://example.com/watch?v=abc", "https://example.com/watch?v=xyz"),
+        ("https://example.com/Post", "https://example.com/post"),
+        ("https://example.com/a", "https://example.org/a"),
+        ("https://www.amazon.es/dp/B0C9QK5QC9", "https://www.amazon.es/dp/B0CLRN78Q9"),
+    ])
+    func differentLinks(_ a: String, _ b: String) {
+        #expect(TidyUp.duplicateKey(for: a) != TidyUp.duplicateKey(for: b))
+    }
+
+    @Test("Groups only items saved more than once, oldest first")
+    func groups() {
+        let base = Date(timeIntervalSince1970: 1_000_000)
+        let ids = (0..<5).map { _ in UUID() }
+        let entries = [
+            TidyUp.Entry(id: ids[0], url: "https://example.com/a/", dateAdded: base.addingTimeInterval(30)),
+            TidyUp.Entry(id: ids[1], url: "https://example.com/b", dateAdded: base),
+            TidyUp.Entry(id: ids[2], url: "http://www.example.com/a", dateAdded: base.addingTimeInterval(10)),
+            TidyUp.Entry(id: ids[3], url: "https://example.com/c", dateAdded: base),
+            TidyUp.Entry(id: ids[4], url: "https://example.com/a?utm_source=news", dateAdded: base.addingTimeInterval(20)),
+        ]
+        #expect(TidyUp.duplicateGroups(entries) == [[ids[2], ids[4], ids[0]]])
+    }
+
+    @Test("Merging keeps the best of every copy and deletes the others")
+    func merge() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let folder = Folder(name: "Reading")
+        let tagA = booklist.Tag(name: "a"), tagB = booklist.Tag(name: "b")
+        context.insert(folder); context.insert(tagA); context.insert(tagB)
+        let old = Date(timeIntervalSince1970: 1_000_000)
+        let keep = Bookmark(title: "Keep", url: "https://example.com/a", note: "First note", tags: [tagA])
+        keep.dateAdded = old.addingTimeInterval(100)
+        keep.archivedDate = Date()
+        let other = Bookmark(title: "Other", url: "https://www.example.com/a/", note: "Second note",
+                             imageURLs: ["https://example.com/i.jpg"], selectedImageURL: "https://example.com/i.jpg",
+                             collection: folder, tags: [tagA, tagB])
+        other.dateAdded = old
+        other.isRead = true
+        other.lastOpenedDate = old.addingTimeInterval(500)
+        context.insert(keep); context.insert(other)
+
+        TidyUp.merge(keep: keep, others: [other], context: context)
+
+        let left = try context.fetch(FetchDescriptor<Bookmark>())
+        #expect(left.map(\.title) == ["Keep"])
+        #expect(Set(keep.tags.map(\.name)) == ["a", "b"])
+        #expect(keep.note == "First note\n\nSecond note")
+        #expect(keep.dateAdded == old)
+        #expect(keep.lastOpenedDate == old.addingTimeInterval(500))
+        #expect(keep.collection?.name == "Reading")
+        #expect(keep.selectedImageURL == "https://example.com/i.jpg")
+        #expect(keep.isRead)
+        #expect(!keep.isArchived, "an active copy keeps the merged item active")
+    }
+
+    @Test("Only clearly gone links are flagged", arguments: [
+        (200, nil, TidyUp.Verdict.fine), (301, nil, .fine), (404, nil, .gone), (410, nil, .gone),
+        (403, nil, .unsure), (429, nil, .unsure), (500, nil, .unsure), (503, nil, .unsure),
+        (nil, URLError.Code.cannotFindHost, .gone), (nil, .dnsLookupFailed, .gone),
+        (nil, .timedOut, .unsure), (nil, .notConnectedToInternet, .unsure), (nil, .secureConnectionFailed, .unsure),
+    ] as [(Int?, URLError.Code?, TidyUp.Verdict)])
+    func verdicts(status: Int?, error: URLError.Code?, expected: TidyUp.Verdict) {
+        #expect(TidyUp.verdict(status: status, error: error) == expected)
+    }
+
+    @Test("HEAD first, GET when HEAD isn't clearly fine; every link checked")
+    func checkWithFakeNetwork() async {
+        FakeSite.reset([
+            "https://fine.test/": ["HEAD": 200],
+            "https://nohead.test/": ["HEAD": 405, "GET": 200],     // server dislikes HEAD
+            "https://gone.test/": ["HEAD": 404, "GET": 404],
+            "https://blocked.test/": ["HEAD": 403, "GET": 403],
+        ])
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [FakeSite.self]
+        let session = URLSession(configuration: configuration)
+        let links = ["fine", "nohead", "gone", "blocked"].map { (id: UUID(), url: URL(string: "https://\($0).test/")!) }
+
+        let results = await TidyUp.checkAll(links, session: session, maxConcurrent: 2) { _ in }
+
+        #expect(results.count == 4)
+        #expect(results[links[0].id] == .fine)
+        #expect(results[links[1].id] == .fine)
+        #expect(results[links[2].id] == .gone)
+        #expect(results[links[3].id] == .unsure)
+        #expect(FakeSite.methods(for: "https://fine.test/") == ["HEAD"], "a fine HEAD needs no GET")
+    }
+}
+
+/// Answers requests from a table instead of the network.
+final class FakeSite: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) private static var table: [String: [String: Int]] = [:]
+    nonisolated(unsafe) private static var seen: [String: [String]] = [:]
+    private static let lock = NSLock()
+
+    static func reset(_ newTable: [String: [String: Int]]) {
+        lock.withLock { table = newTable; seen = [:] }
+    }
+    static func methods(for url: String) -> [String] { lock.withLock { seen[url] ?? [] } }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let url = request.url?.absoluteString ?? ""
+        let method = request.httpMethod ?? "GET"
+        let status = Self.lock.withLock {
+            Self.seen[url, default: []].append(method)
+            return Self.table[url]?[method] ?? 500
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}

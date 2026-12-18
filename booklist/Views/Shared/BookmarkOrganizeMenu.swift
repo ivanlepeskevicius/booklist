@@ -48,7 +48,7 @@ struct BookmarkOrganizeMenu: View {
     private func folderButton(_ title: String, folder: Folder?) -> some View {
         let isCurrent = targets.allSatisfy { $0.collection?.id == folder?.id }
         return Button {
-            BookmarkBulkActions.move(targets, to: folder)
+            MoveNote.shared.move(targets, to: folder)
         } label: {
             if isCurrent {
                 Label(title, systemImage: "checkmark")
@@ -79,26 +79,111 @@ struct FavoriteMenuButton: View {
     }
 }
 
+/// "Mark as Read" / "Mark as Unread" for the links among `targets` (wishlist items have no read
+/// state). Marks read when any is unread, so a mixed selection is cleared first.
+struct ReadStateMenuButton: View {
+    let targets: [Bookmark]
+    var compact = false
+
+    var body: some View {
+        let links = targets.filter { $0.itemType == .bookmark }
+        if !links.isEmpty {
+            let anyUnread = links.contains(where: \.isUnread)
+            let count = links.count == 1 || compact ? "" : " \(links.count) Items"
+            Button {
+                BookmarkBulkActions.setUnread(links, to: !anyUnread)
+            } label: {
+                Label(anyUnread ? "Mark\(count) as Read" : "Mark\(count) as Unread",
+                      systemImage: anyUnread ? "circle" : "circle.fill")
+            }
+            .help(anyUnread ? "Mark as read (⇧⌘U)" : "Mark as unread (⇧⌘U)")
+        }
+    }
+}
+
+/// "Archive" — or "Bring Back" when every target is already archived. Archived items leave every
+/// view and count except the Archive; nothing is deleted, and they keep their folder.
+/// In the Trash it's "Restore" instead.
+struct ArchiveMenuButton: View {
+    let targets: [Bookmark]
+    var compact = false
+
+    var body: some View {
+        if !targets.isEmpty && targets.allSatisfy(\.isTrashed) {
+            let count = targets.count == 1 || compact ? "" : " \(targets.count) Items"
+            Button {
+                BookmarkBulkActions.restoreFromTrash(targets)
+            } label: {
+                Label("Restore\(count)", systemImage: "arrow.uturn.backward")
+            }
+            .help("Put back where it was")
+        } else {
+            archiveButton
+        }
+    }
+
+    @ViewBuilder
+    private var archiveButton: some View {
+        let allArchived = !targets.isEmpty && targets.allSatisfy(\.isArchived)
+        let count = targets.count == 1 || compact ? "" : " \(targets.count) Items"
+        Button {
+            BookmarkBulkActions.setArchived(targets, to: !allArchived)
+        } label: {
+            Label(allArchived ? "Bring Back\(count)" : "Archive\(count)",
+                  systemImage: allArchived ? "arrow.uturn.backward" : "archivebox")
+        }
+        .help(allArchived ? "Bring back from the Archive (⌘E)"
+                          : "Archive: out of the way, not deleted (⌘E)")
+    }
+}
+
 /// Actions on one or more bookmarks, shared by menus and keyboard shortcuts.
 enum BookmarkBulkActions {
-    /// Saves immediately so SwiftData registers the change with the undo manager — ⌘Z restores the items.
+    /// Deletes for good (Trash › Delete Immediately / Empty Trash). Saves immediately so SwiftData
+    /// registers the change with the undo manager — ⌘Z restores the items.
     static func delete(_ bookmarks: [Bookmark], from context: ModelContext) {
         bookmarks.forEach { context.delete($0) }
         try? context.save()
     }
 
+    /// Delete as the user sees it: into the Trash, which empties itself (`Trash`). Saved at once
+    /// so ⌘Z brings the items back.
+    static func moveToTrash(_ bookmarks: [Bookmark], context: ModelContext, now: Date = Date()) {
+        for bookmark in bookmarks where !bookmark.isTrashed { bookmark.deletedDate = now }
+        try? context.save()
+    }
+
+    static func restoreFromTrash(_ bookmarks: [Bookmark]) {
+        for bookmark in bookmarks where bookmark.isTrashed { bookmark.deletedDate = nil }
+    }
+
     static func open(_ bookmarks: [Bookmark]) {
         for bookmark in bookmarks {
             guard let url = URL(string: bookmark.url) else { continue }
-            bookmark.lastOpenedDate = Date()
+            markOpened(bookmark)
             NSWorkspace.shared.open(url)
+        }
+    }
+
+    static func markOpened(_ bookmark: Bookmark) {
+        bookmark.lastOpenedDate = Date()
+        bookmark.isRead = true
+    }
+
+    /// Wishlist items are skipped — only links have a read state.
+    static func setUnread(_ bookmarks: [Bookmark], to unread: Bool) {
+        for bookmark in bookmarks where bookmark.itemType == .bookmark && bookmark.isUnread != unread {
+            bookmark.isUnread = unread
         }
     }
 
     /// Relationships are changed from the folder side in one batch per folder. Setting
     /// `collection` on each bookmark updates the folder's inverse array every time — quadratic:
     /// moving 5,000 items took ~9 s that way, ~0.4 s like this.
+    /// Moving also unarchives and restores from the Trash: filing an item somewhere means you want it back.
     static func move(_ bookmarks: [Bookmark], to folder: Folder?) {
+        setArchived(bookmarks, to: false)
+        restoreFromTrash(bookmarks)
         let moving = bookmarks.filter { $0.collection?.id != folder?.id }
         guard !moving.isEmpty else { return }
         let ids = Set(moving.map(\.id))
@@ -108,6 +193,13 @@ enum BookmarkBulkActions {
             source.bookmarks.removeAll { ids.contains($0.id) }
         }
         folder?.bookmarks.append(contentsOf: moving)
+    }
+
+    /// Archive ("Let go") or bring back. Items keep their folder, so unarchiving puts them back.
+    static func setArchived(_ bookmarks: [Bookmark], to archived: Bool, now: Date = Date()) {
+        for bookmark in bookmarks where bookmark.isArchived != archived {
+            bookmark.archivedDate = archived ? now : nil
+        }
     }
 
     /// Bookmarks (not wishlist items) are skipped — only wishlist items can be favorites.
@@ -132,4 +224,10 @@ enum BookmarkBulkActions {
             tag.bookmarks.removeAll { ids.contains($0.id) }
         }
     }
+}
+
+/// "Delete" / "Delete 3 Items" — or "Delete Immediately" for items already in the Trash.
+func deleteLabel(_ targets: [Bookmark]) -> String {
+    let many = targets.count == 1 ? "" : " \(targets.count) Items"
+    return !targets.isEmpty && targets.allSatisfy(\.isTrashed) ? "Delete\(many) Immediately" : "Delete\(many)"
 }

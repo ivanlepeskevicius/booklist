@@ -8,6 +8,7 @@ struct AppSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var newTagName = ""
     @AppStorage("cardFontDesign")  private var cardFontDesign  = "system"
+    @AppStorage(Trash.retentionKey) private var trashRetentionDays = Trash.defaultRetentionDays
     @AppStorage("cardFontName")    private var cardFontName    = ""
     @AppStorage("cardTitleSize")   private var cardTitleSize   = 12.0
     @AppStorage("cardNoteSize")    private var cardNoteSize    = 14.0
@@ -16,6 +17,7 @@ struct AppSettingsView: View {
     @AppStorage("showInDock")         private var showInDock         = false
     @AppStorage("preferredCurrency")  private var preferredCurrency  = Locale.current.currency?.identifier ?? "USD"
     @AppStorage("staleDaysThreshold") private var staleDaysThreshold = 90
+    @AppStorage("celebrateInboxZero") private var celebrateInboxZero = true
     @AppStorage("readerDefaultWeb")    private var readerDefaultWeb    = true
     @AppStorage("captureShortcutKey")  private var captureShortcutKey  = "t"
     @AppStorage("listShowSource")     private var listShowSource     = true
@@ -124,6 +126,20 @@ struct AppSettingsView: View {
                         Text(currency.label).tag(currency.code)
                     }
                 }
+            }
+
+            Section {
+                Picker("Empty automatically", selection: $trashRetentionDays) {
+                    ForEach(Trash.retentionChoices, id: \.self) { days in
+                        Text(days > 0 ? "After \(days) days" : "Never").tag(days)
+                    }
+                }
+            } header: {
+                Text("Trash")
+            } footer: {
+                Text("Deleted items wait in the Trash so you can restore them, then are deleted for good.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("System") {
@@ -244,6 +260,8 @@ struct AppSettingsView: View {
                             .frame(width: 58, alignment: .leading)
                     }
                 }
+
+                Toggle("Confetti when the Inbox is emptied", isOn: $celebrateInboxZero)
             }
 
             Section {

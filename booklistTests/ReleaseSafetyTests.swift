@@ -171,4 +171,45 @@ struct ReleaseSafetyTests {
         try context.save()
         #expect(try context.fetchCount(FetchDescriptor<Bookmark>()) == 41)
     }
+
+    @Test("A library written by 1.5 opens with archive and Rediscover dates intact")
+    func opensLibraryFrom1_5() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fixture-1.5-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let storeURL = folder.appendingPathComponent("default.store")
+        #expect(!LibraryFixture_1_5.storeData.isEmpty)
+        try LibraryFixture_1_5.storeData.write(to: storeURL)
+
+        let container = try ModelContainer(for: booklistApp.schema, configurations: ModelConfiguration(url: storeURL))
+        let context = ModelContext(container)
+        let bookmarks = try context.fetch(FetchDescriptor<Bookmark>())
+        #expect(bookmarks.count == 40)
+        #expect(try context.fetchCount(FetchDescriptor<Folder>()) == 3)
+        #expect(try context.fetchCount(FetchDescriptor<Tag>()) == 2)
+
+        let byTitle = Dictionary(uniqueKeysWithValues: bookmarks.map { ($0.title, $0) })
+        let base = Date(timeIntervalSince1970: 1_790_000_000)
+        let wish = try #require(byTitle["Fixture 5"])
+        #expect(wish.itemType == .wishlistItem && wish.price == "€5.99")
+        #expect(wish.tags.map(\.name) == ["want-to-buy"])
+        let nested = try #require(byTitle["Fixture 2"])
+        #expect(nested.collection?.name == "UI Components" && nested.collection?.parent?.name == "Design")
+        #expect(byTitle["Fixture 3"]?.note == "Note line 1\nNote line 2 for 3")
+        #expect(byTitle["Fixture 7"]?.isPinned == true)
+        #expect(byTitle["Fixture 6"]?.lastOpenedDate != nil)
+        #expect(bookmarks.filter { $0.noteFormatted != nil }.count == 5)
+
+        // 1.5 fields: archived items keep their folder; "kept" dates survive.
+        #expect(bookmarks.filter(\.isArchived).map(\.title).sorted() == ["Fixture 18", "Fixture 27", "Fixture 36", "Fixture 9"])
+        let archived = try #require(byTitle["Fixture 9"])
+        #expect(archived.archivedDate == base.addingTimeInterval(9 * 86_400 + 7200))
+        #expect(archived.collection?.name == "Reading")
+        #expect(bookmarks.filter { $0.rediscoverKeptDate != nil }.count == 4)
+        #expect(byTitle["Fixture 11"]?.rediscoverKeptDate == base.addingTimeInterval(11 * 86_400 + 10800))
+
+        context.insert(Bookmark(title: "Added after update", url: "https://new.example"))
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<Bookmark>()) == 41)
+    }
 }

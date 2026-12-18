@@ -750,6 +750,8 @@ struct ImportView: View {
             collection:       folder,
             tags:             reviewTags
         )
+        // Imported links are old saves, not new ones: they arrive read (no wall of Unread labels).
+        bookmark.isRead = true
         modelContext.insert(bookmark)
         reviewSaved += 1
 
@@ -806,7 +808,8 @@ struct ImportView: View {
     /// Saved items as duplicate-check keys — Amazon items by product ID, so a product saved
     /// from a long or differently-formatted link still counts as already saved.
     private var existingProductKeys: Set<String> {
-        Set(existingBookmarks.map { ShopImport.productKey(for: $0.url) })
+        // Items in the Trash don't count: importing one again means it's wanted.
+        Set(existingBookmarks.filter { !$0.isTrashed }.map { ShopImport.productKey(for: $0.url) })
     }
 
     private var folderOptions: [(id: UUID, label: String, icon: String)] {

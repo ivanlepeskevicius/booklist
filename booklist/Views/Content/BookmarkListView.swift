@@ -15,7 +15,7 @@ struct BookmarkListView: View {
     @Binding var selectedIDs: Set<UUID>
     var onTagTap: ((Tag) -> Void)? = nil
 
-    @Environment(\.modelContext) private var modelContext
+    @Environment(TrashRequest.self) private var trashRequest
     @Query private var allFolders: [Folder]
     @Query(sort: \Tag.name) private var allTags: [Tag]
     @State private var sortColumn = SortColumn.saved
@@ -55,6 +55,7 @@ struct BookmarkListView: View {
         let lastOpenedDate: Date?
         let lastOpenedSortKey: Date
         let isBookmark: Bool
+        let isUnread: Bool
         let price: String?
         let tags: [TagChip]
         let tagCount: Int
@@ -73,6 +74,7 @@ struct BookmarkListView: View {
             lastOpenedSortKey = bookmark.lastOpenedDateForSorting
             let itemType = bookmark.itemType
             isBookmark = itemType == .bookmark
+            isUnread = bookmark.isUnread
             price = itemType == .wishlistItem ? bookmark.price.flatMap { $0.isEmpty ? nil : $0 } : nil
             let allTags = bookmark.tags
             tags = allTags.prefix(3).map { TagChip($0) }
@@ -290,9 +292,9 @@ struct BookmarkListView: View {
         proxy.scrollTo(target)
     }
 
+    /// Asks first (ContentAreaView shows the dialog and clears the selection when confirmed).
     private func delete(_ targets: [Bookmark]) {
-        selectedIDs.subtract(targets.map(\.id))
-        BookmarkBulkActions.delete(targets, from: modelContext)
+        trashRequest.ask(targets)
     }
 
 }
@@ -434,7 +436,14 @@ struct BookmarkListRow: View, Equatable {
     }
 
     private var titleCell: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
+            // Always takes its width, so titles stay aligned whether or not a row is unread.
+            Circle()
+                .fill(row.isUnread ? Color.blue : .clear)
+                .frame(width: 7, height: 7)
+                .help(row.isUnread ? "Unread" : "")
+                .accessibilityHidden(!row.isUnread)
+                .accessibilityLabel("Unread")
             favicon
             VStack(alignment: .leading, spacing: 2) {
                 // Link-styled text rather than a `.link` Button: the button swallowed right-clicks,
@@ -484,6 +493,9 @@ struct BookmarkListRow: View, Equatable {
                         .foregroundStyle(.secondary)
                 }
             }
+        } else {
+            // A stack drops an empty view along with its frame, which shifted every column after it.
+            Color.clear
         }
     }
 
@@ -509,6 +521,24 @@ struct BookmarkListRow: View, Equatable {
             .buttonStyle(.borderless)
             .help("Edit")
 
+            if row.bookmark.isTrashed {
+                Button {
+                    BookmarkBulkActions.restoreFromTrash([row.bookmark])
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                }
+                .buttonStyle(.borderless)
+                .help("Restore")
+            } else {
+                Button {
+                    BookmarkBulkActions.setArchived([row.bookmark], to: !row.bookmark.isArchived)
+                } label: {
+                    Image(systemName: row.bookmark.isArchived ? "arrow.uturn.backward" : "archivebox")
+                }
+                .buttonStyle(.borderless)
+                .help(row.bookmark.isArchived ? "Bring back" : "Archive (not deleted)")
+            }
+
             Button(role: .destructive) {
                 onDelete([row.bookmark])
             } label: {
@@ -516,7 +546,7 @@ struct BookmarkListRow: View, Equatable {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.red)
-            .help("Delete (⌘Z to undo)")
+            .help(row.bookmark.isTrashed ? "Delete Immediately" : "Move to Trash")
         }
     }
 
@@ -533,6 +563,8 @@ struct BookmarkListRow: View, Equatable {
         }
         if !targets.isEmpty {
             FavoriteMenuButton(targets: targets)
+            ReadStateMenuButton(targets: targets)
+            ArchiveMenuButton(targets: targets)
             BookmarkOrganizeMenu(targets: targets, folders: folders, tags: tags)
             let shareTitle = targets.count == 1 ? targets[0].title : "\(targets.count) Items"
             ShareLink(
@@ -543,7 +575,7 @@ struct BookmarkListRow: View, Equatable {
                       systemImage: "square.and.arrow.up")
             }
             Divider()
-            Button(targets.count == 1 ? "Delete" : "Delete \(targets.count) Items", role: .destructive) {
+            Button(deleteLabel(targets), role: .destructive) {
                 onDelete(targets)
             }
         }

@@ -373,6 +373,7 @@ enum ShopImport {
                 price: price?.isEmpty == false ? price : nil,
                 collection: folder
             )
+            bookmark.isRead = true   // imports arrive read, like the review import
             context.insert(bookmark)
             return bookmark
         }

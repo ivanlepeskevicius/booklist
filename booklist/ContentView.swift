@@ -12,6 +12,9 @@ nonisolated enum SidebarSelection: Hashable {
     case favorites
     case wishlist
     case all
+    case archive
+    case rediscover
+    case trash
     case folder(UUID)
 }
 
@@ -40,6 +43,9 @@ nonisolated extension SidebarSelection {
         case .favorites:      "favorites"
         case .wishlist:       "wishlist"
         case .all:            "all"
+        case .archive:        "archive"
+        case .rediscover:     "rediscover"
+        case .trash:          "trash"
         case .folder(let id): "folder-\(id.uuidString)"
         }
     }

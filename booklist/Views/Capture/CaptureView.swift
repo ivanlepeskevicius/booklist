@@ -240,7 +240,8 @@ struct CaptureView: View {
                 .font(.title3)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Already in your library")
+                Text(existing.isTrashed ? "Already saved — in your Trash"
+                     : existing.isArchived ? "Already saved — in your Archive" : "Already in your library")
                     .font(.caption)
                     .fontWeight(.semibold)
                 Text(existing.title)
@@ -250,6 +251,20 @@ struct CaptureView: View {
             }
 
             Spacer()
+
+            if existing.isTrashed {
+                Button("Restore") {
+                    BookmarkBulkActions.restoreFromTrash([existing])
+                }
+                .font(.caption.weight(.semibold))
+                .controlSize(.small)
+            } else if existing.isArchived {
+                Button("Bring Back") {
+                    BookmarkBulkActions.setArchived([existing], to: false)
+                }
+                .font(.caption.weight(.semibold))
+                .controlSize(.small)
+            }
 
             Button("View Item") {
                 managingDuplicate = existing
@@ -438,7 +453,7 @@ struct CaptureView: View {
                 .keyboardShortcut(.escape)
             // ⌘Return, not plain Return — Return must insert a newline in the multi-line note field.
             Button(isWishlistItem ? "Save to Wishlist" : "Save Bookmark") { save() }
-                .keyboardShortcut(.return, modifiers: .command)
+                .keyboardShortcut(AppShortcuts.saveCapture)
                 .help("Save (⌘↩)")
                 .buttonStyle(.borderedProminent)
                 .disabled(!canSave || duplicateBookmark != nil)

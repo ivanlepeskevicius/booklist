@@ -31,6 +31,7 @@ struct ReaderView: View {
             contentArea
         }
         .task(id: bookmark.id) {
+            bookmark.isRead = true
             showWebView = readerDefaultWeb
             readerContentLoaded = false
             loadState = .loading
@@ -166,10 +167,7 @@ struct ReaderView: View {
             .help(showWebView ? "Switch to Reader" : "Switch to Web preview")
 
             Button {
-                if let url = URL(string: bookmark.url) {
-                    bookmark.lastOpenedDate = Date()
-                    NSWorkspace.shared.open(url)
-                }
+                BookmarkBulkActions.open([bookmark])
             } label: {
                 Image(systemName: "safari")
                     .font(.title3)

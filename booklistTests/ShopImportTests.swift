@@ -143,6 +143,21 @@ struct ShopImportTests {
         #expect(pencilCase.imageURLs.isEmpty)
     }
 
+    @Test("Imported links arrive read — old saves, not new ones")
+    func importedLinksArriveRead() throws {
+        let container = try ModelContainer(
+            for: Bookmark.self, Folder.self, booklist.Tag.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = container.mainContext
+        let link = ImportService.ParsedBookmark(title: "Article", url: "https://example.com/a")
+
+        let saved = ShopImport.saveAll([link], to: nil, in: context, currencySymbol: "€")
+
+        #expect(saved.count == 1)
+        #expect(saved.first?.isUnread == false)
+    }
+
     // MARK: - Removing from Amazon
 
     @Test("Only items already saved in booklist are offered for deletion on Amazon")

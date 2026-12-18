@@ -30,17 +30,18 @@ struct SidebarView: View {
     @State private var isInboxDropTargeted = false
     @State private var libraryDropZone: FolderDropZone?
 
+    // Counts leave archived and trashed items out: letting something go takes it off your plate.
     private var inboxCount: Int {
-        allBookmarks.filter { $0.collection == nil && $0.itemType == .bookmark }.count
+        allBookmarks.filter { $0.collection == nil && $0.itemType == .bookmark && !$0.isArchived && !$0.isTrashed }.count
     }
 
     private var wishlistCount: Int {
-        allBookmarks.filter { $0.collection == nil && $0.itemType == .wishlistItem }.count
+        allBookmarks.filter { $0.collection == nil && $0.itemType == .wishlistItem && !$0.isArchived && !$0.isTrashed }.count
     }
 
     private var folderItemCounts: [UUID: Int] {
         var counts: [UUID: Int] = [:]
-        for bookmark in allBookmarks {
+        for bookmark in allBookmarks where !bookmark.isArchived && !bookmark.isTrashed {
             if let id = bookmark.collection?.id { counts[id, default: 0] += 1 }
         }
         return counts
@@ -79,6 +80,18 @@ struct SidebarView: View {
 
             Label("All", systemImage: "square.stack")
                 .tag(SidebarSelection.all)
+
+            // No count on purpose: Rediscover is an invitation, not a to-do.
+            Label("Rediscover", systemImage: "sparkles")
+                .tag(SidebarSelection.rediscover)
+
+            // No count: the Archive isn't a to-do either.
+            Label("Archive", systemImage: "archivebox")
+                .tag(SidebarSelection.archive)
+
+            // No count: what's in the Trash is already dealt with.
+            Label("Trash", systemImage: "trash")
+                .tag(SidebarSelection.trash)
 
             Section {
                 HStack {
@@ -171,7 +184,7 @@ struct SidebarView: View {
 
                 Divider()
 
-                let folderBookmarks = allBookmarks.filter { $0.collection?.id == folder.id }
+                let folderBookmarks = allBookmarks.filter { $0.collection?.id == folder.id && !$0.isArchived && !$0.isTrashed }
                 if !folderBookmarks.isEmpty {
                     ShareLink(
                         item: BookmarksExport(bookmarks: folderBookmarks, title: folder.name),
@@ -230,11 +243,9 @@ struct SidebarView: View {
 
     private func assignBookmarks(ids: [UUID], to folderID: UUID?) {
         let targetFolder = folderID.flatMap { id in allFolders.first { $0.id == id } }
-        for id in ids {
-            if let bookmark = allBookmarks.first(where: { $0.id == id }) {
-                bookmark.collection = targetFolder
-            }
-        }
+        let idSet = Set(ids)
+        // Like every move, this also brings items back from the Archive or Trash.
+        MoveNote.shared.move(allBookmarks.filter { idSet.contains($0.id) }, to: targetFolder)
     }
 
     // MARK: - Folder deletion

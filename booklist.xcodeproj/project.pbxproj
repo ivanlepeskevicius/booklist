@@ -10,7 +10,6 @@
 		1714162630874F4800517B3B /* RedditOEmbedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1714162530874F4800517B3B /* RedditOEmbedTests.swift */; };
 		17141628308754DE00517B3B /* AmazonParsingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17141627308754DE00517B3B /* AmazonParsingTests.swift */; };
 		1714162A3087598B00517B3B /* ShopPriceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171416293087598B00517B3B /* ShopPriceTests.swift */; };
-		17AA5E02308A000000C0FFEE /* ShopImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17AA5E01308A000000C0FFEE /* ShopImportTests.swift */; };
 		1714162C3087B69800517B3B /* WishlistSitesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1714162B3087B69800517B3B /* WishlistSitesTests.swift */; };
 		171416303087BC7700517B3B /* StressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1714162F3087BC7700517B3B /* StressTests.swift */; };
 		171416343087C98600517B3B /* StorageCleanupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171416333087C98600517B3B /* StorageCleanupTests.swift */; };
@@ -23,9 +22,11 @@
 		175B6EA330A78B230075ED21 /* TagFilterBarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175B6EA230A78B230075ED21 /* TagFilterBarTests.swift */; };
 		175B6EA730A78F9A0075ED21 /* ItemPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175B6EA630A78F9A0075ED21 /* ItemPreviewTests.swift */; };
 		175B6F3430AA19120075ED21 /* LibraryFixture_1_3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175B6F3330AA19120075ED21 /* LibraryFixture_1_3.swift */; };
+		175B6F3630AA19120075ED21 /* LibraryFixture_1_5.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175B6F3530AA19120075ED21 /* LibraryFixture_1_5.swift */; };
 		178314BA2F97650300922140 /* booklist share.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 178314AE2F97650300922140 /* booklist share.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		178E71452FB70B0C002D66E9 /* FolderTreeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 178E71442FB70B0C002D66E9 /* FolderTreeTests.swift */; };
 		178E71492FB7DBD4002D66E9 /* MasonryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 178E71482FB7DBD4002D66E9 /* MasonryTests.swift */; };
+		17AA5E02308A000000C0FFEE /* ShopImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17AA5E01308A000000C0FFEE /* ShopImportTests.swift */; };
 		17DB62783086200B0090B616 /* BookmarkBulkActionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17DB62773086200B0090B616 /* BookmarkBulkActionsTests.swift */; };
 		17DB627C308625900090B616 /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = 17DB627B308625900090B616 /* KeyboardShortcuts */; };
 		17DB627E308628030090B616 /* ViewModeMemoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17DB627D308628030090B616 /* ViewModeMemoryTests.swift */; };
@@ -78,7 +79,6 @@
 		1714162530874F4800517B3B /* RedditOEmbedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RedditOEmbedTests.swift; sourceTree = "<group>"; };
 		17141627308754DE00517B3B /* AmazonParsingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmazonParsingTests.swift; sourceTree = "<group>"; };
 		171416293087598B00517B3B /* ShopPriceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShopPriceTests.swift; sourceTree = "<group>"; };
-		17AA5E01308A000000C0FFEE /* ShopImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShopImportTests.swift; sourceTree = "<group>"; };
 		1714162B3087B69800517B3B /* WishlistSitesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WishlistSitesTests.swift; sourceTree = "<group>"; };
 		1714162F3087BC7700517B3B /* StressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StressTests.swift; sourceTree = "<group>"; };
 		171416333087C98600517B3B /* StorageCleanupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageCleanupTests.swift; sourceTree = "<group>"; };
@@ -91,11 +91,13 @@
 		175B6EA230A78B230075ED21 /* TagFilterBarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagFilterBarTests.swift; sourceTree = "<group>"; };
 		175B6EA630A78F9A0075ED21 /* ItemPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemPreviewTests.swift; sourceTree = "<group>"; };
 		175B6F3330AA19120075ED21 /* LibraryFixture_1_3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFixture_1_3.swift; sourceTree = "<group>"; };
+		175B6F3530AA19120075ED21 /* LibraryFixture_1_5.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFixture_1_5.swift; sourceTree = "<group>"; };
 		1783145A2F94F46300922140 /* booklist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = booklist.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		178314AE2F97650300922140 /* booklist share.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "booklist share.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		178314D92FA153BE00922140 /* booklistTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = booklistTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		178E71442FB70B0C002D66E9 /* FolderTreeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderTreeTests.swift; sourceTree = "<group>"; };
 		178E71482FB7DBD4002D66E9 /* MasonryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasonryTests.swift; sourceTree = "<group>"; };
+		17AA5E01308A000000C0FFEE /* ShopImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShopImportTests.swift; sourceTree = "<group>"; };
 		17D5B4092FB28FAE0061FFC1 /* booklistTests.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = booklistTests.xctestplan; sourceTree = "<group>"; };
 		17DB62773086200B0090B616 /* BookmarkBulkActionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkBulkActionsTests.swift; sourceTree = "<group>"; };
 		17DB627D308628030090B616 /* ViewModeMemoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModeMemoryTests.swift; sourceTree = "<group>"; };
@@ -254,6 +256,7 @@
 				175B6EA230A78B230075ED21 /* TagFilterBarTests.swift */,
 				175B6EA630A78F9A0075ED21 /* ItemPreviewTests.swift */,
 				175B6F3330AA19120075ED21 /* LibraryFixture_1_3.swift */,
+				175B6F3530AA19120075ED21 /* LibraryFixture_1_5.swift */,
 			);
 			path = booklistTests;
 			sourceTree = "<group>";
@@ -453,6 +456,7 @@
 				171417A5308A7FD200517B3B /* LibraryFixture_1_2.swift in Sources */,
 				AA22000000000001AABB0001 /* booklistTests.swift in Sources */,
 				175B6F3430AA19120075ED21 /* LibraryFixture_1_3.swift in Sources */,
+				175B6F3630AA19120075ED21 /* LibraryFixture_1_5.swift in Sources */,
 				178E71492FB7DBD4002D66E9 /* MasonryTests.swift in Sources */,
 				17141628308754DE00517B3B /* AmazonParsingTests.swift in Sources */,
 				17DB627E308628030090B616 /* ViewModeMemoryTests.swift in Sources */,
@@ -642,7 +646,7 @@
 				CODE_SIGN_ENTITLEMENTS = booklist/booklist.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
@@ -665,7 +669,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklist;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -686,7 +690,7 @@
 				CODE_SIGN_ENTITLEMENTS = booklist/booklist.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
@@ -709,7 +713,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklist;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -728,7 +732,7 @@
 				CODE_SIGN_ENTITLEMENTS = "booklist share/booklist share.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
@@ -741,7 +745,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "lepi.booklist.booklist-share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -760,7 +764,7 @@
 				CODE_SIGN_ENTITLEMENTS = "booklist share/booklist share.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
@@ -773,7 +777,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "lepi.booklist.booklist-share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -791,10 +795,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklist.booklistTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -811,10 +815,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklist.booklistTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -830,11 +834,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.4;
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklistUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -853,11 +857,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.4;
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = lepi.booklistUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;

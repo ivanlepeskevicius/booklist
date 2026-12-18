@@ -14,6 +14,14 @@ struct ContentAreaView: View {
 
     @State private var showingCapture = false
     @State private var showingImport  = false
+    @State private var showingTidyUp  = false
+    /// Deletes ask first — see `TrashRequest` and `trashDialog`.
+    @State private var trashRequest = TrashRequest()
+    @AppStorage(Trash.retentionKey) private var trashRetentionDays = Trash.defaultRetentionDays
+    /// First-launch welcome (or Help › Welcome to booklist) — see `Welcome`.
+    @AppStorage(Welcome.pendingKey) private var showingWelcome = false
+    /// Import… in the welcome: opened once the welcome sheet has closed (one sheet at a time).
+    @State private var importAfterWelcome = false
 
     @State private var searchText          = ""
     @AppStorage("sortOption") private var sortOption = SortOption.recent
@@ -28,6 +36,11 @@ struct ContentAreaView: View {
     @State private var selectedTagIDs: Set<UUID>      = []
     /// The heart chip in the tag bar: show only favorites within the current view.
     @State private var favoritesOnly = false
+    /// The "Unread" chip in the tag bar: show only unread links within the current view.
+    @State private var unreadOnly = false
+    /// Bumped when the Inbox is emptied — plays the confetti.
+    @State private var confettiTrigger = 0
+    @AppStorage("celebrateInboxZero") private var celebrateInboxZero = true
     /// Changes each time the user picks "Random", producing a new stable shuffle order.
     @State private var shuffleNonce        = 0
     /// `searchText` as it was 0.15 s after the last keystroke — what the list is filtered by, so
@@ -51,14 +64,23 @@ struct ContentAreaView: View {
         case .favorites:      return "Favorites"
         case .wishlist:       return "Wishlist"
         case .all:            return "All"
+        case .archive:        return "Archive"
+        case .rediscover:     return "Rediscover"
+        case .trash:          return "Trash"
         case .folder(let id): return allFolders.first { $0.id == id }?.name ?? "Folder"
         }
     }
 
-    private var isFiltering: Bool { !searchText.isEmpty || !selectedTagIDs.isEmpty || favoritesOnly }
+    private var isFiltering: Bool { !searchText.isEmpty || !selectedTagIDs.isEmpty || favoritesOnly || unreadOnly }
 
     /// Bookmarks belonging to the current sidebar selection, before search/tag filtering.
+    /// Archived items only ever show in Archive (searching included — Ivan's choice), trashed
+    /// items only in the Trash.
     private var scopedBookmarks: [Bookmark] {
+        if selection == .trash { return allBookmarks.filter(\.isTrashed) }
+        if selection == .archive { return allBookmarks.filter { $0.isArchived && !$0.isTrashed } }
+        if selection == .rediscover { return [] }   // RediscoverView shows its own picks
+        let allBookmarks = self.allBookmarks.filter { !$0.isArchived && !$0.isTrashed }
         switch selection {
         case .inbox:
             // Only regular bookmarks with no folder
@@ -69,7 +91,7 @@ struct ContentAreaView: View {
         case .wishlist:
             // Only unclassified wishlist items — mirrors Inbox behaviour
             return allBookmarks.filter { $0.collection == nil && $0.itemType == .wishlistItem }
-        case .all:
+        case .all, .archive, .rediscover, .trash:
             return allBookmarks
         case .folder(let id):
             let ids = subtreeFolderIDs(rootID: id)
@@ -85,6 +107,9 @@ struct ContentAreaView: View {
 
         if favoritesOnly {
             result = result.filter(\.isFavorite)
+        }
+        if unreadOnly {
+            result = result.filter(\.isUnread)
         }
 
         // Filter by selected tags (OR logic — show bookmarks that have any selected tag)
@@ -112,7 +137,17 @@ struct ContentAreaView: View {
         // 1,000 items) showed up in profiles.
         switch sortOption {
         case .recent:
-            result = result.map { ($0.dateAdded, $0) }.sorted { $0.0 > $1.0 }.map(\.1)
+            // In Archive, "recent" means recently let go of; in the Trash, recently deleted.
+            let selection = self.selection
+            result = result.map { bookmark in
+                let date = switch selection {
+                case .archive: bookmark.archivedDate ?? bookmark.dateAdded
+                case .trash:   bookmark.deletedDate ?? bookmark.dateAdded
+                default:       bookmark.dateAdded
+                }
+                return (date, bookmark)
+            }
+                .sorted { $0.0 > $1.0 }.map(\.1)
         case .lastOpened:
             // Most recently opened first; never-opened items sink to the bottom,
             // ordered by date added among themselves.
@@ -156,6 +191,7 @@ struct ContentAreaView: View {
             var library: UnsafeRawPointer?, count: Int
             var folders: UnsafeRawPointer?
             var selection: SidebarSelection, search: String, tags: Set<UUID>, favoritesOnly: Bool
+            var unreadOnly: Bool
             var sort: SortOption, nonce: Int
         }
         var key: Key?
@@ -166,29 +202,35 @@ struct ContentAreaView: View {
         var tagIDs: Set<UUID> = []
         /// Whether the current view (before filtering) has any favorites — decides the heart chip.
         var hasFavorites = false
+        /// Whether the current view (before filtering) has any unread links — decides the Unread chip.
+        var hasUnread = false
+        /// Items in the current view before search/tag filtering (the sidebar's count for Inbox).
+        var scopedCount = 0
         /// Position of each bookmark in `bookmarks`, by ID.
         var positions: [UUID: Int] = [:]
     }
 
-    private func displayed() -> (bookmarks: [Bookmark], tagIDs: Set<UUID>, hasFavorites: Bool) {
+    private func displayed() -> (bookmarks: [Bookmark], tagIDs: Set<UUID>, hasFavorites: Bool, hasUnread: Bool) {
         let key = DisplayMemo.Key(
             library: allBookmarks.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
             count: allBookmarks.count,
             folders: allFolders.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
             selection: selection, search: appliedSearch, tags: selectedTagIDs, favoritesOnly: favoritesOnly,
-            sort: sortOption, nonce: shuffleNonce
+            unreadOnly: unreadOnly, sort: sortOption, nonce: shuffleNonce
         )
         if displayMemo.key != key {
             let scoped = scopedBookmarks
             displayMemo.bookmarks = filteredAndSorted(scoped)
             displayMemo.tagIDs = Set(scoped.flatMap { $0.tags.map(\.id) })
             displayMemo.hasFavorites = scoped.contains(where: \.isFavorite)
+            displayMemo.hasUnread = scoped.contains(where: \.isUnread)
+            displayMemo.scopedCount = scoped.count
             displayMemo.positions = Dictionary(displayMemo.bookmarks.enumerated().map { ($1.id, $0) },
                                                uniquingKeysWith: { first, _ in first })
             displayMemo.sources = (allBookmarks, allFolders)
             displayMemo.key = key
         }
-        return (displayMemo.bookmarks, displayMemo.tagIDs, displayMemo.hasFavorites)
+        return (displayMemo.bookmarks, displayMemo.tagIDs, displayMemo.hasFavorites, displayMemo.hasUnread)
     }
 
     /// The selected bookmarks in display order. Looked up by position instead of scanning the list:
@@ -206,29 +248,39 @@ struct ContentAreaView: View {
     var body: some View {
         // Filtering + sorting is computed once per render and shared below,
         // rather than re-running for every place that needs the list.
-        let (bookmarks, scopedTagIDs, hasFavorites) = displayed()
+        let (bookmarks, scopedTagIDs, hasFavorites, hasUnread) = displayed()
         let tags = TagFilterBar.split(allTags, usedIn: scopedTagIDs, selected: selectedTagIDs)
         // Redundant in Favorites itself. Stays while on, so it can always be turned off.
         let showsFavoritesChip = selection != .favorites && (hasFavorites || favoritesOnly)
+        let showsUnreadChip = hasUnread || unreadOnly
+        let inboxCount = selection == .inbox ? displayMemo.scopedCount : nil
 
         HStack(spacing: 0) {
             // Main content area
             VStack(spacing: 0) {
-                if !allTags.isEmpty || showsFavoritesChip {
-                    TagFilterBar(used: tags.used, unused: tags.unused, selectedTagIDs: $selectedTagIDs,
-                                 favoritesOnly: showsFavoritesChip ? $favoritesOnly : nil)
-                    Divider()
-                }
-                content(for: bookmarks)
-                    // safeAreaInset (not overlay) so the last cards can scroll above the bar.
-                    .safeAreaInset(edge: .bottom) {
-                        let selected = selectedBookmarks()
-                        if !selected.isEmpty {
-                            selectionBar(selected: selected, all: bookmarks)
-                                .transition(.move(edge: .bottom).combined(with: .opacity))
-                        }
+                if selection == .rediscover {
+                    RediscoverView()
+                } else {
+                    if selection == .inbox {
+                        RediscoverStrip()
                     }
-                    .animation(.easeOut(duration: 0.2), value: selectedBookmarkIDs.isEmpty)
+                    if !allTags.isEmpty || showsFavoritesChip || showsUnreadChip {
+                        TagFilterBar(used: tags.used, unused: tags.unused, selectedTagIDs: $selectedTagIDs,
+                                     favoritesOnly: showsFavoritesChip ? $favoritesOnly : nil,
+                                     unreadOnly: showsUnreadChip ? $unreadOnly : nil)
+                        Divider()
+                    }
+                    content(for: bookmarks)
+                        // safeAreaInset (not overlay) so the last cards can scroll above the bar.
+                        .safeAreaInset(edge: .bottom) {
+                            let selected = selectedBookmarks()
+                            if !selected.isEmpty {
+                                selectionBar(selected: selected, all: bookmarks)
+                                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                            }
+                        }
+                        .animation(.easeOut(duration: 0.2), value: selectedBookmarkIDs.isEmpty)
+                }
             }
 
             // Inline reader panel — slides in from the right, width is user-adjustable.
@@ -253,6 +305,15 @@ struct ContentAreaView: View {
             }
         }
         .animation(.easeInOut(duration: 0.22), value: readerBookmark != nil)
+        .overlay { ConfettiView(trigger: confettiTrigger) }
+        // Above the selection bar when that's showing.
+        .overlay(alignment: .bottom) {
+            MoveNoteView()
+                .padding(.bottom, selectedBookmarkIDs.isEmpty ? 16 : 72)
+        }
+        .onChange(of: inboxCount) { old, new in
+            if celebrateInboxZero, InboxZero.shouldCelebrate(from: old, to: new) { confettiTrigger += 1 }
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { availableHeight = $0 }
         .background { keyboardShortcuts() }
         .navigationTitle(navigationTitle)
@@ -268,6 +329,12 @@ struct ContentAreaView: View {
         .searchFocused($isSearchFocused)
         // Lets File › Import Bookmarks… open the import sheet in this window.
         .focusedSceneValue(\.showingImport, $showingImport)
+        .focusedSceneValue(\.showingTidyUp, $showingTidyUp)
+        .environment(trashRequest)
+        .modifier(TrashDialog(request: trashRequest, retentionDays: trashRetentionDays) { confirmed in
+            confirmDelete(confirmed)
+        })
+        .navigationSubtitle(selection == .trash ? trashSubtitle : "")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Picker("View", selection: $viewMode) {
@@ -279,6 +346,13 @@ struct ContentAreaView: View {
                 .help("View as Masonry (⌘1) or List (⌘2)")
 
                 viewOptionsMenu
+
+                if selection == .trash && !bookmarks.isEmpty {
+                    Button("Empty Trash") {
+                        trashRequest.ask(allBookmarks.filter(\.isTrashed))
+                    }
+                    .help("Delete everything in the Trash for good")
+                }
 
                 if !bookmarks.isEmpty {
                     let shareTargets = selectedBookmarkIDs.isEmpty ? bookmarks : selectedBookmarks()
@@ -348,11 +422,26 @@ struct ContentAreaView: View {
         .sheet(isPresented: $showingImport) {
             ImportView()
         }
+        .sheet(isPresented: $showingTidyUp) {
+            TidyUpView(allBookmarks: allBookmarks)
+        }
+        .sheet(isPresented: $showingWelcome, onDismiss: {
+            if importAfterWelcome {
+                importAfterWelcome = false
+                showingImport = true
+            }
+        }) {
+            WelcomeView {
+                importAfterWelcome = true
+                showingWelcome = false
+            }
+        }
         // Clear selection and close reader when navigating to a different sidebar item.
         .onChange(of: selection) {
             selectedBookmarkIDs = []
             selectedTagIDs = []
             favoritesOnly = false
+            unreadOnly = false
             searchText = ""
             readerBookmark = nil
         }
@@ -412,13 +501,16 @@ struct ContentAreaView: View {
             BookmarkOrganizeMenu(targets: selected, folders: allFolders, tags: allTags, compact: true)
                 .fixedSize()
 
+            ReadStateMenuButton(targets: selected, compact: true)
+
+            ArchiveMenuButton(targets: selected, compact: true)
+
             Button(role: .destructive) {
-                selectedBookmarkIDs = []
-                BookmarkBulkActions.delete(selected, from: modelContext)
+                trashRequest.ask(selected)
             } label: {
-                Label("Delete", systemImage: "trash")
+                Label(selection == .trash ? "Delete Immediately" : "Delete", systemImage: "trash")
             }
-            .help("Delete selected (⌘⌫) — ⌘Z to undo")
+            .help(selection == .trash ? "Delete for good (⌘⌫)" : "Move to the Trash (⌘⌫)")
 
             Divider().frame(height: 16)
 
@@ -438,6 +530,25 @@ struct ContentAreaView: View {
         .padding(.bottom, 16)
     }
 
+    // MARK: - Trash
+
+    private var trashSubtitle: String {
+        trashRetentionDays > 0 ? "Deleted for good after \(trashRetentionDays) days" : "Kept until you empty it"
+    }
+
+    /// After the user confirmed: items in the Trash are deleted for good, others go to the Trash.
+    /// Either way they leave this view, so the selection and the reader let go of them.
+    private func confirmDelete(_ targets: [Bookmark]) {
+        let ids = Set(targets.map(\.id))
+        selectedBookmarkIDs.subtract(ids)
+        if let reader = readerBookmark, ids.contains(reader.id) { readerBookmark = nil }
+        if targets.allSatisfy(\.isTrashed) {
+            BookmarkBulkActions.delete(targets, from: modelContext)
+        } else {
+            BookmarkBulkActions.moveToTrash(targets.filter { !$0.isTrashed }, context: modelContext)
+        }
+    }
+
     // MARK: - Keyboard shortcuts
 
     /// Invisible buttons that exist only to carry key equivalents for the main window.
@@ -446,20 +557,31 @@ struct ContentAreaView: View {
         let selected = selectedBookmarks()
         return Group {
             Button("Search") { isSearchFocused = true }
-                .keyboardShortcut("f", modifiers: .command)
+                .keyboardShortcut(AppShortcuts.search)
 
             Button("Open Selected") { BookmarkBulkActions.open(selected) }
-                .keyboardShortcut("o", modifiers: .command)
+                .keyboardShortcut(AppShortcuts.openSelected)
                 .disabled(selected.isEmpty)
 
-            Button("Delete Selected") {
-                if let reader = readerBookmark, selected.contains(where: { $0.id == reader.id }) {
-                    readerBookmark = nil
-                }
-                selectedBookmarkIDs = []
-                BookmarkBulkActions.delete(selected, from: modelContext)
+            Button("Delete Selected") { trashRequest.ask(selected) }
+            .keyboardShortcut(AppShortcuts.deleteSelected)
+            .disabled(selected.isEmpty || isSearchFocused)
+
+            Button("Toggle Read") {
+                let links = selected.filter { $0.itemType == .bookmark }
+                BookmarkBulkActions.setUnread(links, to: !links.contains(where: \.isUnread))
             }
-            .keyboardShortcut(.delete, modifiers: .command)
+            .keyboardShortcut(AppShortcuts.toggleRead)
+            .disabled(!selected.contains { $0.itemType == .bookmark })
+
+            Button("Archive Selected") {
+                if selected.allSatisfy(\.isTrashed) {
+                    BookmarkBulkActions.restoreFromTrash(selected)
+                } else {
+                    BookmarkBulkActions.setArchived(selected, to: !selected.allSatisfy(\.isArchived))
+                }
+            }
+            .keyboardShortcut(AppShortcuts.archive)
             .disabled(selected.isEmpty || isSearchFocused)
 
             // Esc steps back: close the reader first, then clear the selection.
@@ -568,14 +690,27 @@ struct ContentAreaView: View {
                     searchText = ""
                     selectedTagIDs = []
                     favoritesOnly = false
+                    unreadOnly = false
                 }
             }
         } else if selection == .inbox && !allBookmarks.isEmpty {
             // An empty Inbox in a non-empty library is an achievement, not a blank state.
             ContentUnavailableView(
-                "All caught up",
+                "All caught up 🎉",
                 systemImage: "checkmark.circle",
                 description: Text("Everything in your Inbox has been filed.")
+            )
+        } else if selection == .trash {
+            ContentUnavailableView(
+                "Trash is empty",
+                systemImage: "trash",
+                description: Text("Deleted items wait here, so you can restore them. " + Trash.retentionDescription(days: trashRetentionDays))
+            )
+        } else if selection == .archive {
+            ContentUnavailableView(
+                "Nothing archived",
+                systemImage: "archivebox",
+                description: Text("Items you let go of rest here, out of the way. Nothing is deleted.")
             )
         } else if selection == .favorites {
             ContentUnavailableView(
@@ -602,6 +737,8 @@ extension FocusedValues {
     /// The focused window's "import sheet shown" state — published by ContentAreaView,
     /// set by File › Import Bookmarks…
     @Entry var showingImport: Binding<Bool>?
+    /// Same, for File › Tidy Up…
+    @Entry var showingTidyUp: Binding<Bool>?
 }
 
 // MARK: - Capture shortcut helper
@@ -643,5 +780,41 @@ private struct ReaderDragHandle: View {
                     }
                     .onEnded { _ in dragStartWidth = nil }
             )
+    }
+}
+
+// MARK: - Delete confirmation
+
+/// "Move 3 items to the Trash?" — or, for items already in the Trash, "Delete … immediately?"
+/// (Cancel is the default there: that one can't be restored from the Trash).
+private struct TrashDialog: ViewModifier {
+    let request: TrashRequest
+    let retentionDays: Int
+    let onConfirm: ([Bookmark]) -> Void
+
+    func body(content: Content) -> some View {
+        let targets = request.pending
+        let permanent = !targets.isEmpty && targets.allSatisfy(\.isTrashed)
+        let what = targets.count == 1 ? "\u{201C}\(targets[0].title.isEmpty ? targets[0].url : targets[0].title)\u{201D}"
+                                      : "\(targets.count) items"
+        content.confirmationDialog(
+            permanent ? "Delete \(what) immediately?" : "Move \(what) to the Trash?",
+            isPresented: Binding(get: { !request.pending.isEmpty },
+                                 set: { if !$0 { request.pending = [] } }),
+            titleVisibility: .visible
+        ) {
+            if permanent {
+                Button("Delete", role: .destructive) { onConfirm(targets) }
+                Button("Cancel", role: .cancel) {}
+                    .keyboardShortcut(.defaultAction)
+            } else {
+                Button("Move to Trash", role: .destructive) { onConfirm(targets) }
+                    .keyboardShortcut(.defaultAction)
+                Button("Cancel", role: .cancel) {}
+            }
+        } message: {
+            Text(permanent ? "You can't restore \(targets.count == 1 ? "it" : "them") from the Trash afterwards."
+                           : "You can restore \(targets.count == 1 ? "it" : "them") from the Trash. " + Trash.retentionDescription(days: retentionDays))
+        }
     }
 }

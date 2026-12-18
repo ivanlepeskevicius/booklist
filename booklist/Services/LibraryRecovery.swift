@@ -142,6 +142,10 @@ enum LibraryRecovery {
             bookmark.lastOpenedDate = snap.lastOpenedDate
             bookmark.isPinned = snap.isPinned
             bookmark.isRead = snap.isRead
+            bookmark.noteFormatted = snap.noteFormatted
+            bookmark.archivedDate = snap.archivedDate
+            bookmark.rediscoverKeptDate = snap.rediscoverKeptDate
+            bookmark.deletedDate = snap.deletedDate
             context.insert(bookmark)
             result.bookmarks += 1
             if relinked { result.imagesRelinked += 1 }

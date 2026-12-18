@@ -156,7 +156,10 @@ struct SyncService {
                     isPinned:         bm.isPinned,
                     isRead:           bm.isRead,
                     collectionID:     bm.collection?.id,
-                    tagIDs:           bm.tags.map(\.id)
+                    tagIDs:           bm.tags.map(\.id),
+                    archivedDate:     bm.archivedDate,
+                    rediscoverKeptDate: bm.rediscoverKeptDate,
+                    deletedDate:      bm.deletedDate
                 )
             }
         )
@@ -216,6 +219,9 @@ struct SyncService {
             bm.isPinned       = snap.isPinned
             bm.isRead         = snap.isRead
             bm.noteFormatted  = snap.noteFormatted
+            bm.archivedDate   = snap.archivedDate
+            bm.rediscoverKeptDate = snap.rediscoverKeptDate
+            bm.deletedDate    = snap.deletedDate
             context.insert(bm)
         }
 
