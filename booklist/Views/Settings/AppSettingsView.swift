@@ -9,6 +9,8 @@ struct AppSettingsView: View {
     @State private var newTagName = ""
     @AppStorage("cardFontDesign")  private var cardFontDesign  = "system"
     @AppStorage(Trash.retentionKey) private var trashRetentionDays = Trash.defaultRetentionDays
+    @AppStorage(PriceWatch.enabledKey) private var priceWatchEnabled = false
+    @AppStorage(PriceWatch.thresholdKey) private var priceWatchThreshold = PriceWatch.defaultThreshold
     @AppStorage("cardFontName")    private var cardFontName    = ""
     @AppStorage("cardTitleSize")   private var cardTitleSize   = 12.0
     @AppStorage("cardNoteSize")    private var cardNoteSize    = 14.0
@@ -120,12 +122,25 @@ struct AppSettingsView: View {
                 .pickerStyle(.segmented)
             }
 
-            Section("Wishlist") {
+            Section {
                 Picker("Currency", selection: $preferredCurrency) {
                     ForEach(currencies, id: \.code) { currency in
                         Text(currency.label).tag(currency.code)
                     }
                 }
+                Toggle("Watch for price drops", isOn: $priceWatchEnabled)
+                Picker("Show a drop of", selection: $priceWatchThreshold) {
+                    ForEach(PriceWatch.thresholdChoices, id: \.self) { percent in
+                        Text(percent == 0 ? "Any amount" : "\(percent)% or more").tag(percent)
+                    }
+                }
+                .disabled(!priceWatchEnabled)
+            } header: {
+                Text("Wishlist")
+            } footer: {
+                Text("Choose up to \(PriceWatch.limit) items with Watch Price (right-click an item, or in its preview). While booklist is open, it re-reads their prices every 5 days, one shop at a time. A lower price is checked again the next day before it shows as \"↓ €12\" on the card. Price rises are ignored. AliExpress can't be checked.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -261,7 +276,7 @@ struct AppSettingsView: View {
                     }
                 }
 
-                Toggle("Confetti when the Inbox is emptied", isOn: $celebrateInboxZero)
+                Toggle("Confetti when the Inbox or Wishlist is emptied", isOn: $celebrateInboxZero)
             }
 
             Section {

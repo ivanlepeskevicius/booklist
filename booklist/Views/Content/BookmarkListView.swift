@@ -57,6 +57,9 @@ struct BookmarkListView: View {
         let isBookmark: Bool
         let isUnread: Bool
         let price: String?
+        /// "↓ €12" while a price drop hasn't been opened yet.
+        let priceDrop: String?
+        let isPriceWatched: Bool
         let tags: [TagChip]
         let tagCount: Int
         let tagSortKey: String
@@ -75,7 +78,10 @@ struct BookmarkListView: View {
             let itemType = bookmark.itemType
             isBookmark = itemType == .bookmark
             isUnread = bookmark.isUnread
-            price = itemType == .wishlistItem ? bookmark.price.flatMap { $0.isEmpty ? nil : $0 } : nil
+            let price = itemType == .wishlistItem ? bookmark.price.flatMap { $0.isEmpty ? nil : $0 } : nil
+            self.price = price
+            isPriceWatched = bookmark.isPriceWatched
+            priceDrop = bookmark.priceDropFrom.flatMap { from in price.flatMap { PriceWatch.dropLabel(from: from, to: $0) } }
             let allTags = bookmark.tags
             tags = allTags.prefix(3).map { TagChip($0) }
             tagCount = allTags.count
@@ -398,10 +404,19 @@ struct BookmarkListRow: View, Equatable {
                 .frame(width: ListMetrics.lastOpened, alignment: .leading)
             }
             if columns.price {
-                Text(row.price ?? "")
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .frame(width: ListMetrics.price, alignment: .leading)
+                HStack(spacing: 4) {
+                    if row.isPriceWatched {
+                        Image(systemName: "eye").foregroundStyle(.tertiary).help("Watching this price")
+                    }
+                    if let drop = row.priceDrop, let price = row.price {
+                        Text(price).foregroundStyle(.secondary) + Text(" " + drop).foregroundStyle(.green)
+                    } else {
+                        Text(row.price ?? "").foregroundStyle(.secondary)
+                    }
+                }
+                .lineLimit(1)
+                .frame(width: ListMetrics.price, alignment: .leading)
+                .help(row.priceDrop.map { "Price dropped \($0.dropFirst(2)) since it was checked — opening the item clears this" } ?? "")
             }
             if columns.tags {
                 tagsCell
@@ -563,6 +578,7 @@ struct BookmarkListRow: View, Equatable {
         }
         if !targets.isEmpty {
             FavoriteMenuButton(targets: targets)
+            PriceWatchMenuButton(targets: targets)
             ReadStateMenuButton(targets: targets)
             ArchiveMenuButton(targets: targets)
             BookmarkOrganizeMenu(targets: targets, folders: folders, tags: tags)

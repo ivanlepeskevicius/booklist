@@ -38,6 +38,8 @@ struct ContentAreaView: View {
     @State private var favoritesOnly = false
     /// The "Unread" chip in the tag bar: show only unread links within the current view.
     @State private var unreadOnly = false
+    /// The "Price dropped" chip: only wishlist items whose price watch found a drop.
+    @State private var priceDropsOnly = false
     /// Bumped when the Inbox is emptied — plays the confetti.
     @State private var confettiTrigger = 0
     @AppStorage("celebrateInboxZero") private var celebrateInboxZero = true
@@ -71,7 +73,7 @@ struct ContentAreaView: View {
         }
     }
 
-    private var isFiltering: Bool { !searchText.isEmpty || !selectedTagIDs.isEmpty || favoritesOnly || unreadOnly }
+    private var isFiltering: Bool { !searchText.isEmpty || !selectedTagIDs.isEmpty || favoritesOnly || unreadOnly || priceDropsOnly }
 
     /// Bookmarks belonging to the current sidebar selection, before search/tag filtering.
     /// Archived items only ever show in Archive (searching included — Ivan's choice), trashed
@@ -110,6 +112,9 @@ struct ContentAreaView: View {
         }
         if unreadOnly {
             result = result.filter(\.isUnread)
+        }
+        if priceDropsOnly {
+            result = result.filter(\.hasPriceDrop)
         }
 
         // Filter by selected tags (OR logic — show bookmarks that have any selected tag)
@@ -192,6 +197,7 @@ struct ContentAreaView: View {
             var folders: UnsafeRawPointer?
             var selection: SidebarSelection, search: String, tags: Set<UUID>, favoritesOnly: Bool
             var unreadOnly: Bool
+            var priceDropsOnly: Bool
             var sort: SortOption, nonce: Int
         }
         var key: Key?
@@ -204,19 +210,21 @@ struct ContentAreaView: View {
         var hasFavorites = false
         /// Whether the current view (before filtering) has any unread links — decides the Unread chip.
         var hasUnread = false
+        /// Whether the current view has any price drops — decides the Price dropped chip.
+        var hasPriceDrops = false
         /// Items in the current view before search/tag filtering (the sidebar's count for Inbox).
         var scopedCount = 0
         /// Position of each bookmark in `bookmarks`, by ID.
         var positions: [UUID: Int] = [:]
     }
 
-    private func displayed() -> (bookmarks: [Bookmark], tagIDs: Set<UUID>, hasFavorites: Bool, hasUnread: Bool) {
+    private func displayed() -> (bookmarks: [Bookmark], tagIDs: Set<UUID>, hasFavorites: Bool, hasUnread: Bool, hasPriceDrops: Bool) {
         let key = DisplayMemo.Key(
             library: allBookmarks.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
             count: allBookmarks.count,
             folders: allFolders.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
             selection: selection, search: appliedSearch, tags: selectedTagIDs, favoritesOnly: favoritesOnly,
-            unreadOnly: unreadOnly, sort: sortOption, nonce: shuffleNonce
+            unreadOnly: unreadOnly, priceDropsOnly: priceDropsOnly, sort: sortOption, nonce: shuffleNonce
         )
         if displayMemo.key != key {
             let scoped = scopedBookmarks
@@ -224,13 +232,15 @@ struct ContentAreaView: View {
             displayMemo.tagIDs = Set(scoped.flatMap { $0.tags.map(\.id) })
             displayMemo.hasFavorites = scoped.contains(where: \.isFavorite)
             displayMemo.hasUnread = scoped.contains(where: \.isUnread)
+            displayMemo.hasPriceDrops = scoped.contains(where: \.hasPriceDrop)
             displayMemo.scopedCount = scoped.count
             displayMemo.positions = Dictionary(displayMemo.bookmarks.enumerated().map { ($1.id, $0) },
                                                uniquingKeysWith: { first, _ in first })
             displayMemo.sources = (allBookmarks, allFolders)
             displayMemo.key = key
         }
-        return (displayMemo.bookmarks, displayMemo.tagIDs, displayMemo.hasFavorites, displayMemo.hasUnread)
+        return (displayMemo.bookmarks, displayMemo.tagIDs, displayMemo.hasFavorites, displayMemo.hasUnread,
+                displayMemo.hasPriceDrops)
     }
 
     /// The selected bookmarks in display order. Looked up by position instead of scanning the list:
@@ -248,12 +258,16 @@ struct ContentAreaView: View {
     var body: some View {
         // Filtering + sorting is computed once per render and shared below,
         // rather than re-running for every place that needs the list.
-        let (bookmarks, scopedTagIDs, hasFavorites, hasUnread) = displayed()
+        let (bookmarks, scopedTagIDs, hasFavorites, hasUnread, hasPriceDrops) = displayed()
         let tags = TagFilterBar.split(allTags, usedIn: scopedTagIDs, selected: selectedTagIDs)
         // Redundant in Favorites itself. Stays while on, so it can always be turned off.
         let showsFavoritesChip = selection != .favorites && (hasFavorites || favoritesOnly)
         let showsUnreadChip = hasUnread || unreadOnly
+        let showsPriceDropChip = hasPriceDrops || priceDropsOnly
         let inboxCount = selection == .inbox ? displayMemo.scopedCount : nil
+        // The Wishlist view is the wishlist's inbox (unfiled items). Counted apart from the Inbox
+        // so switching between the two never looks like one was emptied.
+        let wishlistInboxCount = selection == .wishlist ? displayMemo.scopedCount : nil
 
         HStack(spacing: 0) {
             // Main content area
@@ -264,10 +278,11 @@ struct ContentAreaView: View {
                     if selection == .inbox {
                         RediscoverStrip()
                     }
-                    if !allTags.isEmpty || showsFavoritesChip || showsUnreadChip {
+                    if !allTags.isEmpty || showsFavoritesChip || showsUnreadChip || showsPriceDropChip {
                         TagFilterBar(used: tags.used, unused: tags.unused, selectedTagIDs: $selectedTagIDs,
                                      favoritesOnly: showsFavoritesChip ? $favoritesOnly : nil,
-                                     unreadOnly: showsUnreadChip ? $unreadOnly : nil)
+                                     unreadOnly: showsUnreadChip ? $unreadOnly : nil,
+                                     priceDropsOnly: showsPriceDropChip ? $priceDropsOnly : nil)
                         Divider()
                     }
                     content(for: bookmarks)
@@ -312,6 +327,9 @@ struct ContentAreaView: View {
                 .padding(.bottom, selectedBookmarkIDs.isEmpty ? 16 : 72)
         }
         .onChange(of: inboxCount) { old, new in
+            if celebrateInboxZero, InboxZero.shouldCelebrate(from: old, to: new) { confettiTrigger += 1 }
+        }
+        .onChange(of: wishlistInboxCount) { old, new in
             if celebrateInboxZero, InboxZero.shouldCelebrate(from: old, to: new) { confettiTrigger += 1 }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { availableHeight = $0 }
@@ -442,6 +460,7 @@ struct ContentAreaView: View {
             selectedTagIDs = []
             favoritesOnly = false
             unreadOnly = false
+            priceDropsOnly = false
             searchText = ""
             readerBookmark = nil
         }
@@ -691,6 +710,7 @@ struct ContentAreaView: View {
                     selectedTagIDs = []
                     favoritesOnly = false
                     unreadOnly = false
+                    priceDropsOnly = false
                 }
             }
         } else if selection == .inbox && !allBookmarks.isEmpty {
@@ -699,6 +719,12 @@ struct ContentAreaView: View {
                 "All caught up 🎉",
                 systemImage: "checkmark.circle",
                 description: Text("Everything in your Inbox has been filed.")
+            )
+        } else if selection == .wishlist && allBookmarks.contains(where: { $0.itemType == .wishlistItem }) {
+            ContentUnavailableView(
+                "All caught up 🎉",
+                systemImage: "checkmark.circle",
+                description: Text("Every wishlist item has been filed.")
             )
         } else if selection == .trash {
             ContentUnavailableView(

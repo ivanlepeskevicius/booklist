@@ -13,6 +13,8 @@ struct TagFilterBar: View {
     var favoritesOnly: Binding<Bool>? = nil
     /// The "Unread" chip, after Favorites. nil = no chip (the view has no unread links).
     var unreadOnly: Binding<Bool>? = nil
+    /// The "Price dropped" chip, after Unread. nil = no chip (nothing in the view got cheaper).
+    var priceDropsOnly: Binding<Bool>? = nil
 
     @State private var isExpanded = false
 
@@ -49,6 +51,7 @@ struct TagFilterBar: View {
                 HStack(spacing: 6) {
                     if let favoritesOnly { favoritesChip(favoritesOnly) }
                     if let unreadOnly { unreadChip(unreadOnly) }
+                    if let priceDropsOnly { priceDropChip(priceDropsOnly) }
                     if used.isEmpty && !unused.isEmpty {
                         Text("No tags in this view")
                             .font(.caption)
@@ -67,6 +70,7 @@ struct TagFilterBar: View {
                 FlowLayout(spacing: 6) {
                     if let favoritesOnly { favoritesChip(favoritesOnly) }
                     if let unreadOnly { unreadChip(unreadOnly) }
+                    if let priceDropsOnly { priceDropChip(priceDropsOnly) }
                     if used.isEmpty {
                         Text("No tags in this view")
                             .font(.caption)
@@ -155,6 +159,22 @@ struct TagFilterBar: View {
         }
         .buttonStyle(.plain)
         .help(isOn.wrappedValue ? "Show everything" : "Show only unread links")
+    }
+
+    private func priceDropChip(_ isOn: Binding<Bool>) -> some View {
+        Button {
+            isOn.wrappedValue.toggle()
+        } label: {
+            Label("Price dropped", systemImage: "arrow.down.circle")
+                .font(.caption)
+                .fontWeight(isOn.wrappedValue ? .semibold : .regular)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(isOn.wrappedValue ? Color.green : Color.green.opacity(0.12), in: Capsule())
+                .foregroundStyle(isOn.wrappedValue ? .white : Color.green)
+        }
+        .buttonStyle(.plain)
+        .help(isOn.wrappedValue ? "Show everything" : "Show only items that got cheaper")
     }
 
     /// Outlined and muted: visibly a tag, but clearly not one that filters this view.

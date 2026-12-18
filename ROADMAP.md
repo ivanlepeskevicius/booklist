@@ -37,7 +37,7 @@ section, and pick up where we left off.
 | **1.4** | Polish: onboarding, shortcut cheat sheet, read/unread, Inbox zero | No | ✅ (in beta 1.5) |
 | **1.5** | Calm library: Archive ("Let go") + Rediscover | Yes | 🔄 beta built |
 | **1.6** | Find & tidy: Spotlight + duplicate / broken-link cleanup | No | 🔄 Tidy Up done, Spotlight skipped |
-| **1.7** | Wishlist price-drop alerts | Yes | ⬜ |
+| **1.7** | Wishlist price-drop alerts | Yes | ✅ built (not released) |
 | Parked | Smart folders | — | ⏸ |
 | Dropped | Shortcuts / Siri (App Intents) | — | ❌ |
 
@@ -208,7 +208,7 @@ against real sites: results depend on the network.
 
 ---
 
-## Milestone 1.7 — Price-drop alerts ⬜
+## Milestone 1.7 — Price-drop alerts ✅
 
 Goal: notice when a wishlist item gets cheaper, **without being annoying or heavy**.
 
@@ -222,22 +222,45 @@ Guard rails (non-negotiable):
 - Price increases are ignored (no bad news)
 
 Steps
-- [ ] Model: `priceCheckedDate: Date?`, `priceDropFrom: String?` (data model checklist)
-- [ ] Price check service reusing `ShopImport` / `MetadataFetcher` parsing and `PriceFormatter`
-- [ ] Scheduler with the guard rails above
-- [ ] Card badge + "Price dropped" filter in Wishlist
-- [ ] Settings: on/off, and optional notification
-- [ ] Measure: CPU/memory while checking 200 wishlist items (see stress-testing method)
-- [ ] Tests: drop detection, currency handling, schedule limits, parsing failures don't flag
+- [x] Model: `priceCheckedDate`, `priceDropFrom`, `priceDropPending` (all optional; in `BookmarkSnap`,
+  `SyncService`, `LibraryRecovery.merge`)
+- [x] Price check: `MetadataFetcher.fetch(...).price` + `PriceWatch.value(of:)` number parser
+- [x] Scheduler (`PriceWatcher`): own ModelContext (no undo entries), one request every 20 s, same
+  shop at most every 2 min, items due 5 days after their last check (1 day while a drop waits)
+- [x] Card/list/preview badge + "Price dropped" chip in the tag filter bar; opening clears it
+- [x] Settings › Wishlist: "Watch for price drops" (off) + "Show a drop of" (any/5/10/20%)
+- [x] Watchlist of at most 20 items the user picks ("Watch Price", eye icon) — Ivan, 2026-12-19
+- [x] Measure (20 watched items, Debug, M2, copy of Ivan's library, real shops): 20 checks in 7 min;
+  ~9 s CPU in total (~0.45 s per page, ~2% of one core while checking, nothing in between);
+  memory 81–116 MB, no growth (price watch off: 105 MB). 16 of 20 pages gave a price.
+  `-uiTesting -profileRealLibrary -profilePriceWatch -priceWatchEnabled YES`
+- [x] Tests: `PriceWatchTests` (price formats, rules, schedule, drop lifecycle, due items, round trip)
 
-**Open questions**
-- Minimum drop to show the badge (any drop, or e.g. ≥ 5%)?
-- Should the saved price update to the new one, or keep the original "price when saved"?
-- Optional macOS notification: offer it at all?
+**Decisions (2026-12-19, Ivan):**
+- Minimum drop: a Settings choice — any / 5% / 10% / 20% (default 5%).
+- The card shows the **new** price (what you'd pay now) plus "↓ €12" until the item is opened;
+  the original price is kept for the badge.
+- No macOS notification for now — badge only (can be added later).
+- First a read-only feasibility check on Ivan's real wishlist: how many prices can be re-read,
+  per shop (AliExpress expected not to work: its prices only appear after JavaScript runs).
+- Ship 1.7's model fields in the same beta as the Trash's `deletedDate` (one model change).
+- After the feasibility check (Ivan, 2026-12-19): each item checked **every 5 days** (not daily —
+  ~940 Amazon items would be ~1,000 requests a day to one shop), and the feature stays **off by
+  default**. A drop must be seen twice: a first lower reading schedules a re-check the next day,
+  and only a second lower reading shows the badge.
 
-**Decisions:** _—_
+**Feasibility check (2026-12-19, read-only, Ivan's library):** 1,560 wishlist items, 1,130 with a
+price; 60% Amazon.es, then Etsy 116, AliExpress 105, Leroy Merlin 85, IKEA 48, ~150 other shops.
+Sample of 50 (≤ 5 per shop, plain web request like capture): prices read for Amazon.es 5/5,
+Amazon.com 3/3, Govee 5/5, Casa di Lumo 5/5, Autosolar 5/5, Litfad 2/2, Wallapop 3/5, IKEA 2/5,
+Leroy Merlin 2/5, Etsy 1/5, **AliExpress 0/5**. Prices really do change (Govee €169.99 → €118.99,
+Leroy Merlin €298.43 → €276.75; many went up). Two things to handle:
+- Saved prices are written in mixed styles ("EUR 12.29", "€517,95", "14,98€") — comparing needs a
+  real number parser (decimal comma vs dot, thousands separators), not the text amounts.
+- Amazon's page price can be a different offer/variant than when saved (all 3 checked differed).
+  Drops only, plus the threshold, limit the damage; a false drop is still possible.
 
-**1.7 release:** ⬜ fixture `LibraryFixture_1_7` · ⬜ tests green · ⬜ beta · ⬜ feedback
+**1.7 release:** ⬜ fixture `LibraryFixture_1_7` · ✅ tests green · ⬜ beta · ⬜ feedback
 
 ---
 

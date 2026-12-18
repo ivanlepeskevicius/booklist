@@ -15,6 +15,17 @@ nonisolated enum PriceFormatter {
         return raw[range].filter { !$0.isWhitespace }
     }
 
+    /// The symbol stored prices use for a currency code (same table as the capture/edit views).
+    static func symbol(forCurrency code: String) -> String {
+        let symbols: [String: String] = [
+            "AUD": "A$", "BRL": "R$", "CAD": "CA$", "CHF": "Fr",
+            "CNY": "¥",  "DKK": "kr", "EUR": "€",   "GBP": "£",
+            "INR": "₹",  "JPY": "¥",  "KRW": "₩",   "MXN": "MX$",
+            "NOK": "kr", "PLN": "zł", "SEK": "kr",   "USD": "$",
+        ]
+        return symbols[code] ?? code
+    }
+
     /// The price as it should be stored: preferred currency symbol + amount ("€18").
     /// Text without any number is kept as typed (e.g. "Free"); empty stays empty.
     static func normalized(_ raw: String, symbol: String) -> String {

@@ -159,7 +159,11 @@ struct SyncService {
                     tagIDs:           bm.tags.map(\.id),
                     archivedDate:     bm.archivedDate,
                     rediscoverKeptDate: bm.rediscoverKeptDate,
-                    deletedDate:      bm.deletedDate
+                    deletedDate:      bm.deletedDate,
+                    priceWatchedDate: bm.priceWatchedDate,
+                    priceCheckedDate: bm.priceCheckedDate,
+                    priceDropFrom:    bm.priceDropFrom,
+                    priceDropPending: bm.priceDropPending
                 )
             }
         )
@@ -222,6 +226,10 @@ struct SyncService {
             bm.archivedDate   = snap.archivedDate
             bm.rediscoverKeptDate = snap.rediscoverKeptDate
             bm.deletedDate    = snap.deletedDate
+            bm.priceWatchedDate = snap.priceWatchedDate
+            bm.priceCheckedDate = snap.priceCheckedDate
+            bm.priceDropFrom    = snap.priceDropFrom
+            bm.priceDropPending = snap.priceDropPending
             context.insert(bm)
         }
 

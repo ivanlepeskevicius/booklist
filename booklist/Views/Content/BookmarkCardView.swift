@@ -104,12 +104,28 @@ struct BookmarkCardView: View {
                 .overlay(alignment: .bottomTrailing) {
                     if bookmark.itemType == .wishlistItem,
                        let price = bookmark.price, !price.isEmpty {
-                        Text(price)
-                            .font(.system(size: 11, weight: .semibold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(.regularMaterial, in: Capsule())
-                            .padding(8)
+                        HStack(spacing: 4) {
+                            // Price watch: "↓ €12" until the item is opened.
+                            if let from = bookmark.priceDropFrom, let drop = PriceWatch.dropLabel(from: from, to: price) {
+                                Text(drop)
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(.green, in: Capsule())
+                                    .help("Was \(from) — opening the item clears this")
+                            }
+                            if bookmark.isPriceWatched {
+                                Image(systemName: "eye")
+                                    .foregroundStyle(.secondary)
+                                    .help("Watching this price")
+                            }
+                            Text(price)
+                        }
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(8)
                     }
                 }
                 // Bottom-leading is the one free corner: cart badge is top-left, price bottom-right,
@@ -238,6 +254,7 @@ struct BookmarkCardView: View {
         Button("Edit") { onManage() }
         let targets = shareBookmarks.isEmpty ? [bookmark] : shareBookmarks
         FavoriteMenuButton(targets: targets)
+        PriceWatchMenuButton(targets: targets)
         ReadStateMenuButton(targets: targets)
         ArchiveMenuButton(targets: targets)
         BookmarkOrganizeMenu(targets: targets, folders: folders, tags: tags)

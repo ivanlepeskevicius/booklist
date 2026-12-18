@@ -81,6 +81,18 @@ final class Bookmark {
     var deletedDate: Date?
     var isTrashed: Bool { deletedDate != nil }
 
+    /// Price watch (1.7, wishlist items only — `PriceWatch`): when the user started watching this
+    /// item's price (nil = not watched; at most `PriceWatch.limit` items at a time)…
+    var priceWatchedDate: Date?
+    var isPriceWatched: Bool { priceWatchedDate != nil }
+    /// …when the page's price was last read…
+    var priceCheckedDate: Date?
+    /// …the price before a confirmed drop (shown as "↓ €12" until the item is opened; nil = no drop)…
+    var priceDropFrom: String?
+    /// …and a lower price seen once, waiting to be seen again before it counts.
+    var priceDropPending: String?
+    var hasPriceDrop: Bool { priceDropFrom != nil }
+
     /// The folder this bookmark belongs to. nil = lives in Inbox.
     var collection: Folder?
 

@@ -14,6 +14,28 @@ enum ProfileDriver {
     static let manageNotification = Notification.Name("ProfileDriver.manage")
     static let selectCardsNotification = Notification.Name("ProfileDriver.selectCards")
 
+    /// `-uiTesting -profileRealLibrary -profilePriceWatch` (+ `-priceWatchEnabled YES`): watches
+    /// `PriceWatch.limit` items of the library copy, spread over shops, and runs the real watcher,
+    /// to measure what checking costs. Each check logs a "PROFILE pricewatch" line.
+    static func startPriceWatch(container: ModelContainer) {
+        guard LaunchMode.isUITesting, ProcessInfo.processInfo.arguments.contains("-profilePriceWatch") else { return }
+        let context = container.mainContext
+        let candidates = ((try? context.fetch(FetchDescriptor<Bookmark>())) ?? [])
+            .filter { PriceWatch.canWatch($0) && !$0.isArchived && !$0.isTrashed }
+        // Round-robin over shops, so the gap between requests to one shop shows up as it would.
+        var byHost = Dictionary(grouping: candidates) { URL(string: $0.url)?.host ?? "" }.values.map { Array($0) }
+        var chosen: [Bookmark] = []
+        while chosen.count < PriceWatch.limit, byHost.contains(where: { !$0.isEmpty }) {
+            for index in byHost.indices where !byHost[index].isEmpty && chosen.count < PriceWatch.limit {
+                chosen.append(byHost[index].removeFirst())
+            }
+        }
+        chosen.forEach { PriceWatch.setWatched($0, to: true, context: context) }
+        try? context.save()
+        NSLog("PROFILE pricewatch watching %d items", chosen.count)
+        PriceWatcher.shared.start(container: container)
+    }
+
     static var isEnabled: Bool { LaunchMode.isUITesting && ProcessInfo.processInfo.arguments.contains("-profileDriver") }
 
     /// The tester's store bundled into the debug app (`Contents/Resources/Profiling/default.store`),

@@ -12,11 +12,18 @@ final class MoveNote {
 
     struct Note: Identifiable {
         let id = UUID()
+        var icon = "folder"
         let message: String
-        let undo: () -> Void
+        /// nil = a plain message (e.g. the price-watch limit), no Undo button.
+        let undo: (() -> Void)?
     }
 
     var current: Note?
+
+    /// A short message in the same place, without Undo.
+    func show(_ message: String, icon: String) {
+        current = Note(icon: icon, message: message, undo: nil)
+    }
 
     /// Moves (like `BookmarkBulkActions.move`: also unarchives and restores from the Trash) and
     /// shows the note. Nothing is shown when nothing changed.
@@ -61,17 +68,19 @@ struct MoveNoteView: View {
         ZStack {
             if let note = notes.current {
                 HStack(spacing: 12) {
-                    Image(systemName: "folder")
+                    Image(systemName: note.icon)
                         .foregroundStyle(.secondary)
                     Text(note.message)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Button("Undo") {
-                        note.undo()
-                        notes.current = nil
+                    if let undo = note.undo {
+                        Button("Undo") {
+                            undo()
+                            notes.current = nil
+                        }
+                        .buttonStyle(.borderless)
+                        .fontWeight(.semibold)
                     }
-                    .buttonStyle(.borderless)
-                    .fontWeight(.semibold)
                 }
                 .font(.callout)
                 .padding(.horizontal, 16)

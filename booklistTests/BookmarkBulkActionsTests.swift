@@ -435,7 +435,8 @@ struct BookmarkBulkActionsTests {
         #expect([a, b, c].allSatisfy { $0.collection?.id == clothes.id })
         #expect(!b.isArchived)
 
-        notes.current?.undo()
+        let undo = try #require(notes.current?.undo ?? nil)
+        undo()
         #expect(a.collection?.id == reading.id)
         #expect(b.collection == nil && b.archivedDate == Date(timeIntervalSince1970: 1))
         #expect(c.collection?.id == clothes.id)

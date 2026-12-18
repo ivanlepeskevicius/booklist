@@ -21,8 +21,22 @@ struct ItemPreviewView: View {
                     }
                     titleButton
                     if let price = bookmark.price, !price.isEmpty {
-                        Text(price)
-                            .font(.title2.weight(.semibold))
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(price)
+                                .font(.title2.weight(.semibold))
+                            if let from = bookmark.priceDropFrom {
+                                Text("was \(from)")
+                                    .strikethrough()
+                                    .foregroundStyle(.secondary)
+                                if let drop = PriceWatch.dropLabel(from: from, to: price) {
+                                    Text(drop).foregroundStyle(.green).fontWeight(.semibold)
+                                }
+                            }
+                            Spacer()
+                            PriceWatchMenuButton(targets: [bookmark])
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                        }
                     }
                     if !bookmark.tags.isEmpty {
                         FlowLayout(spacing: 6) {

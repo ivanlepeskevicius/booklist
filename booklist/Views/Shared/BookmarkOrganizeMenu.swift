@@ -79,6 +79,43 @@ struct FavoriteMenuButton: View {
     }
 }
 
+/// "Watch Price" / "Stop Watching Price" for the watchable wishlist items among `targets`, shown
+/// only while price watch is on (Settings › Wishlist). Stops only when every one is watched.
+/// At most `PriceWatch.limit` items: past that, a note asks to stop watching one first.
+struct PriceWatchMenuButton: View {
+    let targets: [Bookmark]
+
+    @Environment(\.modelContext) private var modelContext
+    @AppStorage(PriceWatch.enabledKey) private var priceWatchEnabled = false
+
+    var body: some View {
+        let items = targets.filter(PriceWatch.canWatch)
+        if priceWatchEnabled && !items.isEmpty {
+            let allWatched = items.allSatisfy(\.isPriceWatched)
+            let count = items.count == 1 ? "" : " for \(items.count) Items"
+            Button {
+                Self.toggle(items, allWatched: allWatched, context: modelContext)
+            } label: {
+                Label(allWatched ? "Stop Watching Price\(count)" : "Watch Price\(count)",
+                      systemImage: allWatched ? "eye.slash" : "eye")
+            }
+            .help("Checked every 5 days while booklist is open; up to \(PriceWatch.limit) items")
+        }
+    }
+
+    static func toggle(_ items: [Bookmark], allWatched: Bool, context: ModelContext) {
+        if allWatched {
+            items.forEach { PriceWatch.setWatched($0, to: false, context: context) }
+            return
+        }
+        let refused = items.filter { !PriceWatch.setWatched($0, to: true, context: context) }
+        if !refused.isEmpty {
+            MoveNote.shared.show("You're watching \(PriceWatch.limit) items — stop watching one first",
+                                 icon: "eye")
+        }
+    }
+}
+
 /// "Mark as Read" / "Mark as Unread" for the links among `targets` (wishlist items have no read
 /// state). Marks read when any is unread, so a mixed selection is cleared first.
 struct ReadStateMenuButton: View {
@@ -168,6 +205,8 @@ enum BookmarkBulkActions {
     static func markOpened(_ bookmark: Bookmark) {
         bookmark.lastOpenedDate = Date()
         bookmark.isRead = true
+        // A price-drop badge is news until the item is opened.
+        bookmark.priceDropFrom = nil
     }
 
     /// Wishlist items are skipped — only links have a read state.

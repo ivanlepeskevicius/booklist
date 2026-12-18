@@ -124,6 +124,11 @@ struct BookmarkSnap: Codable {
     var rediscoverKeptDate: Date? = nil
     /// 1.6+ (Trash).
     var deletedDate:        Date? = nil
+    /// 1.7+ (price watch).
+    var priceWatchedDate:   Date? = nil
+    var priceCheckedDate:   Date? = nil
+    var priceDropFrom:      String? = nil
+    var priceDropPending:   String? = nil
 
     private enum CodingKeys: String, CodingKey {
         case id, title, url, pageDescription, note, noteFormatted, faviconURL
@@ -131,6 +136,7 @@ struct BookmarkSnap: Codable {
         case dateAdded, lastOpenedDate, isPinned, isRead
         case collectionID, tagIDs
         case archivedDate, rediscoverKeptDate, deletedDate
+        case priceWatchedDate, priceCheckedDate, priceDropFrom, priceDropPending
     }
 
     nonisolated func encode(to encoder: any Encoder) throws {
@@ -155,6 +161,10 @@ struct BookmarkSnap: Codable {
         try c.encodeIfPresent(archivedDate,       forKey: .archivedDate)
         try c.encodeIfPresent(rediscoverKeptDate, forKey: .rediscoverKeptDate)
         try c.encodeIfPresent(deletedDate,        forKey: .deletedDate)
+        try c.encodeIfPresent(priceWatchedDate,   forKey: .priceWatchedDate)
+        try c.encodeIfPresent(priceCheckedDate,   forKey: .priceCheckedDate)
+        try c.encodeIfPresent(priceDropFrom,      forKey: .priceDropFrom)
+        try c.encodeIfPresent(priceDropPending,   forKey: .priceDropPending)
     }
 }
 
@@ -181,5 +191,9 @@ extension BookmarkSnap {
         archivedDate       = try c.decodeIfPresent(Date.self, forKey: .archivedDate)
         rediscoverKeptDate = try c.decodeIfPresent(Date.self, forKey: .rediscoverKeptDate)
         deletedDate        = try c.decodeIfPresent(Date.self, forKey: .deletedDate)
+        priceWatchedDate   = try c.decodeIfPresent(Date.self,   forKey: .priceWatchedDate)
+        priceCheckedDate   = try c.decodeIfPresent(Date.self,   forKey: .priceCheckedDate)
+        priceDropFrom      = try c.decodeIfPresent(String.self, forKey: .priceDropFrom)
+        priceDropPending   = try c.decodeIfPresent(String.self, forKey: .priceDropPending)
     }
 }

@@ -395,3 +395,184 @@ final class FakeSite: URLProtocol, @unchecked Sendable {
     }
     override func stopLoading() {}
 }
+
+@Suite("Price watch") @MainActor
+struct PriceWatchTests {
+
+    @Test("Prices in every saved style read as the same numbers", arguments: [
+        ("EUR 12.29", "12.29"), ("€517,95", "517.95"), ("14,98€", "14.98"), ("1.299,00 €", "1299.00"),
+        ("$1,299.00", "1299.00"), ("€1.299", "1299"), ("$1,299", "1299"), ("€18", "18"), ("£ 12,5", "12.5"),
+        ("1 299,99 €", "1299.99"),
+    ])
+    func readsPrices(_ text: String, _ expected: String) {
+        #expect(PriceWatch.value(of: text) == Decimal(string: expected, locale: Locale(identifier: "en_US_POSIX")))
+    }
+
+    @Test("Only drops of at least the threshold count, and only the second time")
+    func rules() {
+        #expect(PriceWatch.evaluate(saved: "€100", current: "€96", pendingDrop: false, thresholdPercent: 5) == .noDrop)
+        #expect(PriceWatch.evaluate(saved: "€100", current: "€96", pendingDrop: false, thresholdPercent: 0) == .firstSighting)
+        #expect(PriceWatch.evaluate(saved: "€100", current: "€95", pendingDrop: false, thresholdPercent: 5) == .firstSighting)
+        #expect(PriceWatch.evaluate(saved: "€100", current: "€90", pendingDrop: true, thresholdPercent: 5) == .confirmed)
+        #expect(PriceWatch.evaluate(saved: "€100", current: "€120", pendingDrop: true, thresholdPercent: 5) == .noDrop, "rises are ignored")
+        #expect(PriceWatch.evaluate(saved: "EUR 12.29", current: "12,29€", pendingDrop: false, thresholdPercent: 0) == .noDrop,
+                "same price in another style isn't a drop")
+        #expect(PriceWatch.evaluate(saved: "Free", current: "€10", pendingDrop: false, thresholdPercent: 5) == .unreadable)
+    }
+
+    @Test("Every 5 days; the next day while a drop waits to be confirmed")
+    func schedule() {
+        let checked = Date(timeIntervalSince1970: 1_000_000)
+        #expect(PriceWatch.dueDate(checked: nil, pending: false) == .distantPast)
+        #expect(PriceWatch.dueDate(checked: checked, pending: false) == checked.addingTimeInterval(5 * 86_400))
+        #expect(PriceWatch.dueDate(checked: checked, pending: true) == checked.addingTimeInterval(86_400))
+        #expect(PriceWatch.isWatchable(url: "https://www.amazon.es/dp/B0GT9F92N2"))
+        #expect(!PriceWatch.isWatchable(url: "https://es.aliexpress.com/item/1005001.html"), "prices need JavaScript")
+        #expect(!PriceWatch.isWatchable(url: "file:///tmp/x"))
+    }
+
+    @Test("A drop shows after the second lower reading, keeps the original price, and clears when opened")
+    func dropLifecycle() {
+        let item = Bookmark(title: "Lamp", url: "https://shop.example/lamp", itemType: .wishlistItem, price: "€169.99")
+        PriceWatch.apply(reading: "€118.99", to: item, thresholdPercent: 5, currencySymbol: "€")
+        #expect(item.priceDropPending == "€118.99" && !item.hasPriceDrop && item.price == "€169.99")
+
+        PriceWatch.apply(reading: "€119,50", to: item, thresholdPercent: 5, currencySymbol: "€")
+        #expect(item.hasPriceDrop && item.priceDropFrom == "€169.99" && item.price == "€119,50")
+        #expect(item.priceDropPending == nil)
+        #expect(PriceWatch.dropLabel(from: "€169.99", to: "€119,50") == "↓ €50")
+        #expect(PriceWatch.dropLabel(from: "€10", to: "€8.50") == "↓ €1.50")
+
+        // A further drop keeps the original price for the badge.
+        PriceWatch.apply(reading: "€99", to: item, thresholdPercent: 5, currencySymbol: "€")
+        PriceWatch.apply(reading: "€99", to: item, thresholdPercent: 5, currencySymbol: "€")
+        #expect(item.priceDropFrom == "€169.99" && item.price == "€99")
+
+        // A lower reading that isn't seen again is forgotten.
+        PriceWatch.apply(reading: "€50", to: item, thresholdPercent: 5, currencySymbol: "€")
+        PriceWatch.apply(reading: "€99", to: item, thresholdPercent: 5, currencySymbol: "€")
+        #expect(item.priceDropPending == nil && item.price == "€99")
+
+        // No reading (blocked page, no price found): only the check date moves.
+        let before = item.price
+        PriceWatch.apply(reading: nil, to: item, now: Date(timeIntervalSince1970: 5), thresholdPercent: 5, currencySymbol: "€")
+        #expect(item.price == before && item.priceCheckedDate == Date(timeIntervalSince1970: 5))
+
+        BookmarkBulkActions.markOpened(item)
+        #expect(!item.hasPriceDrop)
+    }
+
+    @Test("Only watched, active wishlist items with a price that can be checked, oldest check first")
+    func dueItems() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let now = Date(timeIntervalSince1970: 10_000_000)
+        func item(_ title: String, url: String = "https://shop.example/x", price: String? = "€10",
+                  checkedDaysAgo: Double? = nil) -> Bookmark {
+            let bookmark = Bookmark(title: title, url: url, itemType: .wishlistItem, price: price)
+            bookmark.priceCheckedDate = checkedDaysAgo.map { now.addingTimeInterval(-$0 * 86_400) }
+            bookmark.priceWatchedDate = now
+            context.insert(bookmark)
+            return bookmark
+        }
+        _ = item("never checked")
+        _ = item("checked 6 days ago", checkedDaysAgo: 6)
+        _ = item("checked 2 days ago", checkedDaysAgo: 2)
+        let waiting = item("drop waiting, checked yesterday", checkedDaysAgo: 1.1)
+        waiting.priceDropPending = "€8"
+        _ = item("no price", price: nil)
+        _ = item("aliexpress", url: "https://aliexpress.com/item/1.html")
+        item("archived").archivedDate = now
+        item("trashed").deletedDate = now
+        context.insert(Bookmark(title: "a link", url: "https://example.com"))
+        item("not watched").priceWatchedDate = nil
+
+        let due = PriceWatcher.dueItems(context: context, now: now)
+        let titles = try due.map { id in try #require(context.fetch(FetchDescriptor<Bookmark>()).first { $0.id == id.id }?.title) }
+        #expect(titles == ["never checked", "checked 6 days ago", "drop waiting, checked yesterday"])
+    }
+
+    @Test("Price watch fields survive sync, backups and library recovery")
+    func roundTrips() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let item = Bookmark(title: "Lamp", url: "https://shop.example/lamp", itemType: .wishlistItem, price: "€99")
+        item.priceWatchedDate = Date(timeIntervalSince1970: 6_000_000)
+        item.priceCheckedDate = Date(timeIntervalSince1970: 7_000_000)
+        item.priceDropFrom = "€169.99"
+        item.priceDropPending = "€90"
+        container.mainContext.insert(item)
+        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let snapshot = try decoder.decode(SyncData.self, from: encoder.encode(SyncService.buildSnapshot(context: container.mainContext)))
+        for restore in [true, false] {
+            // Keep the container alive: a context whose container is gone crashes SwiftData.
+            let targetContainer = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                                     configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            let target = targetContainer.mainContext
+            if restore { try SyncService.restore(syncData: snapshot, context: target) }
+            else { _ = try LibraryRecovery.merge(snapshot, into: target) }
+            let copy = try #require(target.fetch(FetchDescriptor<Bookmark>()).first)
+            #expect(copy.priceWatchedDate == item.priceWatchedDate)
+            #expect(copy.priceCheckedDate == item.priceCheckedDate)
+            #expect(copy.priceDropFrom == "€169.99" && copy.priceDropPending == "€90")
+        }
+    }
+
+    @Test("At most 20 items are watched; archived and trashed ones don't count")
+    func watchLimit() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        func item(_ n: Int) -> Bookmark {
+            let bookmark = Bookmark(title: "Item \(n)", url: "https://shop.example/\(n)", itemType: .wishlistItem, price: "€10")
+            context.insert(bookmark)
+            return bookmark
+        }
+        let items = (0..<PriceWatch.limit).map(item)
+        #expect(items.allSatisfy { PriceWatch.setWatched($0, to: true, context: context) })
+        #expect(PriceWatch.watchedCount(context: context) == 20)
+
+        let extra = item(99)
+        #expect(!PriceWatch.setWatched(extra, to: true, context: context) && !extra.isPriceWatched)
+
+        // Stopping one makes room; so does archiving or trashing one.
+        PriceWatch.setWatched(items[0], to: false, context: context)
+        #expect(PriceWatch.setWatched(extra, to: true, context: context))
+        items[1].archivedDate = Date()
+        items[2].deletedDate = Date()
+        #expect(PriceWatch.watchedCount(context: context) == 18)
+    }
+
+    @Test("Only wishlist items with a price on a checkable page can be watched")
+    func whatCanBeWatched() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let noPrice = Bookmark(title: "a", url: "https://shop.example/a", itemType: .wishlistItem)
+        let link = Bookmark(title: "b", url: "https://example.com/b")
+        let ali = Bookmark(title: "c", url: "https://es.aliexpress.com/item/1.html", itemType: .wishlistItem, price: "€3")
+        [noPrice, link, ali].forEach { context.insert($0) }
+        for bookmark in [noPrice, link, ali] {
+            #expect(!PriceWatch.setWatched(bookmark, to: true, context: context) && !bookmark.isPriceWatched)
+        }
+    }
+
+    @Test("Starting a watch checks soon; stopping forgets a waiting drop but keeps a found one")
+    func watchAndStop() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let item = Bookmark(title: "Lamp", url: "https://shop.example/lamp", itemType: .wishlistItem, price: "€99")
+        item.priceCheckedDate = Date()
+        context.insert(item)
+        PriceWatch.setWatched(item, to: true, context: context)
+        #expect(item.isPriceWatched && item.priceCheckedDate == nil)
+
+        item.priceDropFrom = "€120"
+        item.priceDropPending = "€90"
+        PriceWatch.setWatched(item, to: false, context: context)
+        #expect(!item.isPriceWatched && item.priceDropPending == nil && item.hasPriceDrop)
+    }
+}
