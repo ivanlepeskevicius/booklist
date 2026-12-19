@@ -5,6 +5,7 @@ import KeyboardShortcuts
 /// the Keyboard Shortcuts panel lists them, so the panel can't drift from what the keys do.
 enum AppShortcuts {
     static let search          = KeyboardShortcut("f", modifiers: .command)
+    static let selectAll       = KeyboardShortcut("a", modifiers: .command)
     static let openSelected    = KeyboardShortcut("o", modifiers: .command)
     static let deleteSelected  = KeyboardShortcut(.delete, modifiers: .command)
     static let toggleRead      = KeyboardShortcut("u", modifiers: [.command, .shift])
@@ -52,7 +53,7 @@ enum AppShortcuts {
                 Entry(action: "Search", keys: display(search)),
                 Entry(action: "Move the selection", keys: "← ↑ → ↓"),
                 Entry(action: "Add the next item to the selection", keys: "⇧ + arrow"),
-                Entry(action: "Select all", keys: "⌘A"),
+                Entry(action: "Select all", keys: display(selectAll)),
                 Entry(action: "Close reader / clear selection", keys: "esc"),
             ]),
             Section(title: "Selected items", entries: [

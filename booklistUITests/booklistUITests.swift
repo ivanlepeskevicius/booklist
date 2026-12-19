@@ -951,9 +951,9 @@ final class UserFlowUITests: XCTestCase {
     func testSettingsTabs() throws {
         launch()
         app.typeKey(",", modifierFlags: .command)
-        let settings = app.windows.matching(NSPredicate(format: "identifier CONTAINS[c] 'settings' OR title IN %@", ["General", "Display", "Tags", "Sync"])).firstMatch
+        let settings = app.windows.matching(NSPredicate(format: "identifier CONTAINS[c] 'settings' OR title IN %@", ["General", "Display", "Wishlist", "Library", "Tags", "Sync"])).firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10), app.debugDescription)
-        for tab in ["Display", "Tags", "Sync", "General"] {
+        for tab in ["Display", "Wishlist", "Library", "Tags", "Sync", "General"] {
             let button = app.toolbars.buttons[tab].exists ? app.toolbars.buttons[tab] : app.buttons[tab]
             XCTAssertTrue(button.waitForExistence(timeout: 5), "No \(tab) tab")
             button.click()

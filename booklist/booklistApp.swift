@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KeyboardShortcuts.onKeyUp(for: .captureFromAnywhere) { [weak self] in
             self?.bringUpMainWindow(thenCapture: true)
         }
+        SelectAllItems.install()
 
         // The first time the main content window becomes key:
         //   1. Attach MainWindowDelegate so close → hide instead of destroy.
@@ -105,6 +106,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let showInDock = UserDefaults.standard.bool(forKey: "showInDock")
                 guard !showInDock else { return }
                 NSApp.setActivationPolicy(.regular)
+            }
+        }
+
+        // Menu-bar mode: closing Settings while the main window is hidden takes the Dock icon
+        // away again, as closing the main window does.
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard let window = note.object as? NSWindow, Self.isSettingsWindow(window),
+                      !UserDefaults.standard.bool(forKey: "showInDock"),
+                      self?.mainWindow?.isVisible != true else { return }
+                NSApp.setActivationPolicy(.accessory)
             }
         }
     }
@@ -148,6 +164,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.activate()
         }
         return true
+    }
+
+    /// Promotes a menu-bar-only app to a regular one and activates it, so a window opened next
+    /// comes to the front (accessory apps' windows can open behind other apps).
+    @MainActor
+    func prepareToShowWindow() {
+        if !UserDefaults.standard.bool(forKey: "showInDock") { NSApp.setActivationPolicy(.regular) }
+        NSApp.activate()
+    }
+
+    /// SwiftUI names the Settings window "com_apple_SwiftUI_Settings_window".
+    @MainActor
+    static func isSettingsWindow(_ window: NSWindow) -> Bool {
+        window.identifier?.rawValue.contains("Settings") == true
+    }
+
+    @MainActor
+    func bringSettingsToFront() {
+        guard let window = NSApp.windows.first(where: Self.isSettingsWindow) else { return }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
     }
 
     /// SwiftUI's `openWindow` is only reachable from views, so views that have it hand it
@@ -238,6 +275,24 @@ private struct ShowMainWindowButton: View {
         Button(title) {
             appDelegate.openMainWindow = { openWindow(id: AppDelegate.mainWindowID) }
             appDelegate.bringUpMainWindow(thenCapture: thenCapture)
+        }
+    }
+}
+
+/// "Settings…" in the menu bar icon's menu. A plain `SettingsLink` opens the window without
+/// activating a menu-bar-only (accessory) app, so Settings could open behind other apps' windows
+/// and look like nothing happened. This activates the app first, then brings the window forward.
+private struct OpenSettingsButton: View {
+    let appDelegate: AppDelegate
+
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Button("Settings…") {
+            appDelegate.prepareToShowWindow()
+            openSettings()
+            // The window exists after this run-loop turn; make sure it's in front and key.
+            DispatchQueue.main.async { appDelegate.bringSettingsToFront() }
         }
     }
 }
@@ -380,7 +435,7 @@ struct booklistApp: App {
                     if !isFirstLaunch {
                         BackupFolderPrompt.runIfNeeded(context: context)
                     }
-                    // Idles unless price watch is on (Settings › General › Wishlist). Never in tests:
+                    // Idles unless price watch is on (Settings › Wishlist). Never in tests:
                     // the test host uses the real library and would fetch shop pages.
                     if !LaunchMode.isUITesting && !LaunchMode.isHostingTests {
                         PriceWatcher.shared.start(container: sharedModelContainer)
@@ -430,7 +485,7 @@ struct booklistApp: App {
                 .keyboardShortcut("s", modifiers: [])
 
             Divider()
-            SettingsLink()
+            OpenSettingsButton(appDelegate: appDelegate)
             Divider()
 
             Button("Quit booklist") {

@@ -35,6 +35,8 @@ struct ContentAreaView: View {
     /// Height of this view (the window below its toolbar) — the most a sheet may take.
     @State private var availableHeight: CGFloat = 800
     @State private var selectedBookmarkIDs: Set<UUID> = []
+    /// Bumped by ⌘A (`SelectAllItems`).
+    @State private var selectAllRequests = 0
     @State private var selectedTagIDs: Set<UUID>      = []
     /// The heart chip in the tag bar: show only favorites within the current view.
     @State private var favoritesOnly = false
@@ -535,6 +537,18 @@ struct ContentAreaView: View {
                 showingWelcome = false
             }
         }
+        // ⌘A in the main window (see `SelectAllItems`). The task only counts requests: it keeps
+        // the view as it was on the first frame (an empty library), so the selecting happens in
+        // onChange, which always sees the current view.
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: SelectAllItems.notification) {
+                selectAllRequests += 1
+            }
+        }
+        .onChange(of: selectAllRequests) {
+            guard selection != .rediscover else { return }
+            selectedBookmarkIDs = Set(displayed().bookmarks.map(\.id))
+        }
         // Clear selection and close reader when navigating to a different sidebar item.
         .onChange(of: selection) {
             selectedBookmarkIDs = []
@@ -584,9 +598,11 @@ struct ContentAreaView: View {
         }
         // Close the reader if its bookmark was deleted by any path (hover trash, context menu,
         // ⌘⌫, sync restore…). Compares persistentModelID, which is safe on deleted models.
-        .onChange(of: allBookmarks.map(\.persistentModelID)) { _, liveIDs in
+        // Watches the query's array (a new one comes with every library change), not a list of
+        // every ID: building that on each redraw made SwiftUI track 5,000 reads per click.
+        .onChange(of: LibraryVersion(allBookmarks)) {
             if let reader = readerBookmark,
-               !reader.isAlive || !liveIDs.contains(reader.persistentModelID) {
+               !reader.isAlive || !allBookmarks.contains(where: { $0.persistentModelID == reader.persistentModelID }) {
                 readerBookmark = nil
             }
         }
@@ -937,6 +953,37 @@ private struct TrashDialog: ViewModifier {
         } message: {
             Text(permanent ? "You can't restore \(targets.count == 1 ? "it" : "them") from the Trash afterwards."
                            : "You can restore \(targets.count == 1 ? "it" : "them") from the Trash. " + Trash.retentionDescription(days: retentionDays))
+        }
+    }
+}
+
+/// Identifies one result of a @Query: its array buffer and count. Cheap to compare, and changes
+/// whenever the query delivers a new array.
+struct LibraryVersion: Equatable {
+    let address: Int, count: Int
+    init<T>(_ array: [T]) {
+        address = array.withUnsafeBufferPointer { Int(bitPattern: $0.baseAddress) }
+        count = array.count
+    }
+}
+
+/// ⌘A selects every item in the main window unless text is being edited. Edit › Select All can't
+/// do it: it goes to AppKit's first responder, which after clicking a card is still the sidebar
+/// list (SwiftUI moves its own focus to the cards, not AppKit's), so ⌘A did nothing. A local key
+/// monitor sees the key before the menu does.
+enum SelectAllItems {
+    static let notification = Notification.Name("booklist.selectAllItems")
+
+    /// Called once at launch.
+    static func install() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+                  event.charactersIgnoringModifiers == "a",
+                  let window = NSApp.keyWindow, window.identifier?.rawValue.hasPrefix("main") == true,
+                  !(window.firstResponder is NSText)   // search field, notes: select the text
+            else { return event }
+            NotificationCenter.default.post(name: notification, object: nil)
+            return nil
         }
     }
 }

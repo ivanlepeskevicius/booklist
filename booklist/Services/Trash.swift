@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// Deleted items wait in the Trash (`Bookmark.deletedDate`) and are removed for good once they've
-/// been there longer than the user's setting (Settings › General). Checked at launch.
+/// been there longer than the user's setting (Settings › Library). Checked at launch.
 enum Trash {
     nonisolated static let retentionKey = "trashRetentionDays"
     /// 0 = never empty automatically.

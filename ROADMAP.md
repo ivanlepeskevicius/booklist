@@ -34,11 +34,11 @@ section, and pick up where we left off.
 
 | Milestone | Theme | Data model change? | Status |
 |---|---|---|---|
-| **1.4** | Polish: onboarding, shortcut cheat sheet, read/unread, Inbox zero | No | ✅ (in beta 1.5) |
-| **1.5** | Calm library: Archive ("Let go") + Rediscover | Yes | 🔄 beta built |
-| **1.6** | Find & tidy: Spotlight + duplicate / broken-link cleanup | No | 🔄 Tidy Up done, Spotlight skipped |
-| **1.7** | Wishlist price-drop alerts | Yes | ✅ built (not released) |
-| **1.8** | Smart folders (saved searches) | Yes | ✅ built (not released) |
+| **1.4** | Polish: onboarding, shortcut cheat sheet, read/unread, Inbox zero | No | ✅ (in beta 1.9) |
+| **1.5** | Calm library: Archive ("Let go") + Rediscover | Yes | ✅ (in beta 1.9) |
+| **1.6** | Find & tidy: Spotlight + duplicate / broken-link cleanup | No | ✅ Tidy Up (in beta 1.9), Spotlight skipped |
+| **1.7** | Wishlist price-drop alerts | Yes | ✅ (in beta 1.9) |
+| **1.8** | Smart folders (saved searches) | Yes | ✅ (in beta 1.9) |
 | Dropped | Shortcuts / Siri (App Intents) | — | ❌ |
 
 **Why this order:** 1.4 has no data changes, so it's low risk and gives testers something nice
@@ -48,7 +48,7 @@ shops that block bots), so it comes last, when everything else is stable.
 
 ---
 
-## Milestone 1.4 — Polish 🔄
+## Milestone 1.4 — Polish ✅
 
 ### 1.4.1 Read / unread toggle ✅
 `Bookmark.isRead` already exists and is synced, but nothing in the UI uses it.
@@ -158,7 +158,7 @@ share this Mac's real defaults and would otherwise choose the real library's pic
 
 ---
 
-## Milestone 1.6 — Find & tidy 🔄
+## Milestone 1.6 — Find & tidy ✅ (Spotlight skipped)
 
 ### 1.6.1 Spotlight search ⏸ skipped (Ivan, 2026-12-18)
 - [ ] Index title, URL/domain, note text and tags with Core Spotlight
@@ -326,4 +326,8 @@ New bugs, tester requests and ideas land here first. Move them to a milestone or
 | 2026-12-18 | Deleting needs a confirmation → rethink delete: a Trash that empties itself after 30 days (configurable) | Tester + Ivan | ✅ Trash in the sidebar under Archive (Restore, Delete Immediately, Empty Trash) **and** a "Move N items to the Trash?" dialog on every delete (Move to Trash is the default button; for Delete Immediately, Cancel is). Auto-empty at launch: Settings › General › Trash, 7 / 30 / 90 days / Never, default 30. **Data model change** (`Bookmark.deletedDate`) → the next beta needs a new fixture + upgrade rehearsal |
 | 2026-12-18 | Moving an item needs a confirmation | Tester | ✅ Ivan: no dialog — a "Moved 3 items to Clothes · Undo" note for 5 seconds after every move (menus, selection bar, sidebar drops) |
 | 2026-12-18 | Rediscover: add 3 wishlist items, and a new batch the same day if wanted | Ivan | ✅ Two sections (3 links + 3 wishlist items), "Show More" any time for a fresh batch of each (never one already shown today) until nothing is left; the Inbox strip shows all picks one by one |
-| 2026-12-19 | UI tests: `testRepeatedFolderMoves` (folder drag) passes and fails intermittently at a different step; `testInboxZero` fails because ⌘A stays on the sidebar after clicking a card (it failed before this work too) | Full UI run | 🔍 The drag test also fails with the folders in their old positions, so not the new Trash row; whether it was flaky before is unknown. To look into |
+| 2026-12-19 | UI tests: `testRepeatedFolderMoves` (folder drag) passes and fails intermittently at a different step; `testInboxZero` fails because ⌘A stays on the sidebar after clicking a card (it failed before this work too) | Full UI run | ✅ `testInboxZero` found a real bug: **⌘A did nothing after clicking a card** (Edit › Select All went to the sidebar list, which AppKit still treated as focused). Fixed with a key monitor (`SelectAllItems`): ⌘A in the main window selects every item in the view unless a text field is being edited (search keeps selecting its text). The drag test passed 4× alone and in a full UI run (29/29) — not reproduced; watch it |
+| 2026-12-19 | Opening Settings hung the app; had to force-quit | Ivan | ✅ Likely cause: in menu-bar mode the menu's Settings… opened the window without activating the app (it appeared behind other windows / unfocused). It now activates booklist, opens Settings and brings it to the front; closing it returns to menu-bar mode. Settings itself measured fast (opens in ~0.2 s, every tab ≤ 0.2 s at 5,000 items); system calls (login item status, sync folder, font list) moved out of view bodies. If it happens again: was it a spinning wheel, or a window that never showed up? |
+| 2026-12-19 | Settings › General had too many things | Ivan | ✅ Six tabs: General (appearance, Dock / login, shortcuts), Display (cards, reader, list columns), Wishlist (currency, price watch), Library (smart folders, Trash), Tags, Sync |
+| 2026-12-19 | Another performance sweep | Ivan | ✅ 1,000 / 5,000 generated items: no leaks, idle main thread asleep, memory ~420–500 MB peak at 5,000. Selecting a card: masonry cards now redraw only when their own inputs change (56 → 48 ms at 5,000; 13 ms at 1,000 — 1.3 (6) measured 41 ms at 5,000 on this macOS). The rest is SwiftUI's observation bookkeeping, grows with library size; not worth a rewrite at real library sizes |
+| 2026-12-03 | **"Uncategorized" filter**: show only items that aren't in any folder yet, in views that mix filed and unfiled items (All, Favorites, smart folders) — after moving things into folders, the leftovers were hard to spot | Tester (folder line feedback) | ⬜ To decide: a chip in the filter bar (like Unread), a Filter menu entry (fits smart folders: `SmartFilter` field, no model change), or both |

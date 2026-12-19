@@ -13,6 +13,7 @@ enum ProfileDriver {
     static let selectNotification = Notification.Name("ProfileDriver.select")
     static let manageNotification = Notification.Name("ProfileDriver.manage")
     static let selectCardsNotification = Notification.Name("ProfileDriver.selectCards")
+    static let openSettingsNotification = Notification.Name("ProfileDriver.openSettings")
 
     /// `-uiTesting -profileRealLibrary -profilePriceWatch` (+ `-priceWatchEnabled YES`): watches
     /// `PriceWatch.limit` items of the library copy, spread over shops, and runs the real watcher,
@@ -114,6 +115,27 @@ enum ProfileDriver {
         }
 
         try? await Task.sleep(for: .seconds(4))
+
+        // `-profileSettingsOnly`: just opening Settings (logs the windows, to check it appeared).
+        if ProcessInfo.processInfo.arguments.contains("-profileSettingsOnly") {
+            log("opening Settings")
+            await measureSettings()
+            log("windows: \(NSApp.windows.map { "\($0.identifier?.rawValue ?? "-") \(Swift.type(of: $0)) title=\($0.title) visible=\($0.isVisible)" })")
+            return log("done")
+        }
+
+        // `-profileSelectOnly`: just card selection in All, for quick before/after comparisons.
+        if ProcessInfo.processInfo.arguments.contains("-profileSelectOnly") {
+            NotificationCenter.default.post(name: selectNotification, object: SidebarSelection.all)
+            try? await Task.sleep(for: .seconds(2))
+            let cards = Array(bookmarks.sorted { $0.dateAdded > $1.dateAdded }.prefix(25))
+            var lags: [Double] = []
+            for bookmark in cards + cards + cards + cards {
+                lags.append(await measure { NotificationCenter.default.post(name: selectCardsNotification, object: Set([bookmark.id])) })
+            }
+            log("selecting a card \(lags.count)×: \(summary(lags))")
+            return log("done")
+        }
 
         for (name, selection) in [("All", SidebarSelection.all), ("Wishlist", .wishlist), ("Inbox", .inbox), ("All", .all)] {
             let lag = await measure { NotificationCenter.default.post(name: selectNotification, object: selection) }
@@ -237,9 +259,31 @@ enum ProfileDriver {
             log("soak round \(round + 1)/\(rounds): scrolling \(summary(lags)), resident \(residentMB()) MB")
         }
 
+        await measureSettings()
+
         if let savedViewMode { UserDefaults.standard.set(savedViewMode, forKey: "viewMode") }
         else { UserDefaults.standard.removeObject(forKey: "viewMode") }
         log("done")
+    }
+
+    /// Opens Settings and closes it, three times (Ivan's app once hung opening it).
+    @MainActor
+    private static func measureSettings() async {
+        for round in 1...3 {
+            let open = await measure { NotificationCenter.default.post(name: openSettingsNotification, object: nil) }
+            let settled = await blockedTime(over: 1)
+            let shown = NSApp.windows.contains { $0.isVisible && AppDelegate.isSettingsWindow($0) }
+            log("open Settings \(round): \(ms(open)), next 1 s blocked \(ms(settled)), visible \(shown)")
+            // Every tab, by clicking its toolbar item.
+            if round == 1, let toolbar = NSApp.windows.first(where: AppDelegate.isSettingsWindow)?.toolbar {
+                for item in toolbar.items where item.action != nil {
+                    let lag = await measure { NSApp.sendAction(item.action!, to: item.target, from: item) }
+                    log("  tab \(item.label): \(ms(lag)), next 0.5 s blocked \(ms(await blockedTime(over: 0.5)))")
+                }
+            }
+            NSApp.windows.filter { AppDelegate.isSettingsWindow($0) }.forEach { $0.close() }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
     }
 
     /// Scrolls back up in 600 pt steps until the top.

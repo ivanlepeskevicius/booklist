@@ -139,6 +139,9 @@ struct ContentView: View {
     @AppStorage("appearanceMode") private var appearanceMode = "system"
     @Environment(\.modelContext) private var modelContext
     @Environment(\.undoManager) private var undoManager
+    #if DEBUG
+    @Environment(\.openSettings) private var openSettings
+    #endif
 
     private var preferredColorScheme: ColorScheme? {
         switch appearanceMode {
@@ -165,6 +168,12 @@ struct ContentView: View {
             guard ProfileDriver.isEnabled else { return }
             for await note in NotificationCenter.default.notifications(named: ProfileDriver.selectNotification) {
                 if let target = note.object as? SidebarSelection { selection = target }
+            }
+        }
+        .task {
+            guard ProfileDriver.isEnabled else { return }
+            for await _ in NotificationCenter.default.notifications(named: ProfileDriver.openSettingsNotification) {
+                openSettings()
             }
         }
         #endif

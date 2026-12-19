@@ -134,6 +134,7 @@ struct MasonryView: View {
                     // never ends up on a different bookmark after a delete or reorder.
                     ForEach(built) { item in
                         card(for: item, selectedInOrder: selectedInOrder)
+                            .equatable()
                             .id(item.id)
                     }
                 }
@@ -184,28 +185,43 @@ struct MasonryView: View {
         return items.first { $0.id == id }?.bookmark
     }
 
-    private func card(for item: CardItem, selectedInOrder: [Bookmark]) -> some View {
+    private func card(for item: CardItem, selectedInOrder: [Bookmark]) -> EquatableCard {
         let bookmark = item.bookmark
-        return BookmarkCardView(
+        let isSelected = selectedIDs.contains(item.id)
+        let shareTargets = shareTargets(for: item, selectedInOrder: selectedInOrder)
+        let inputs = CardInputs(
+            bookmark: ObjectIdentifier(bookmark), isSelected: isSelected,
+            selectedIDs: isSelected ? selectedIDs : [], shareTargets: shareTargets.map(ObjectIdentifier.init),
+            showsUnfiledDot: showsUnfiledDot, viewedFolderID: viewedFolderID,
+            library: Self.address(of: bookmarks), folders: Self.address(of: allFolders), tags: Self.address(of: allTags),
+            height: item.frame.height
+        )
+        return EquatableCard(inputs: inputs, sources: (bookmarks, allFolders, allTags), card: BookmarkCardView(
             bookmark: bookmark,
             onOpen:   { open(bookmark) },
             onDelete: { delete($0) },
             onManage: { onManage(bookmark) },
             onRead:   { onRead(bookmark) },
             thumbnailStyle: .fit,
-            isSelected: selectedIDs.contains(item.id),
-            selectedIDs: selectedIDs,
+            isSelected: isSelected,
+            // Only a selected card drags the selection — the others don't need it (and would
+            // redraw on every click if they got it).
+            selectedIDs: isSelected ? selectedIDs : [],
             onSelect: { cmdHeld, shiftHeld in
                 select(item.id, cmdHeld: cmdHeld, shiftHeld: shiftHeld)
                 isFocused = true   // so arrow keys work right after a click
             },
-            shareBookmarks: shareTargets(for: item, selectedInOrder: selectedInOrder),
+            shareBookmarks: shareTargets,
             showsUnfiledDot: showsUnfiledDot,
             viewedFolderID: viewedFolderID,
             folders: allFolders,
             tags: allTags,
             fixedHeight: item.frame.height
-        )
+        ))
+    }
+
+    private static func address<T>(of array: [T]) -> UnsafeRawPointer? {
+        array.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) }
     }
 
     // MARK: - Keyboard navigation
@@ -437,4 +453,36 @@ nonisolated enum MasonryEstimate {
         }
         return CGFloat(min(maxLines, wrapped)) * fontSize * 1.25
     }
+}
+
+// MARK: - Card redraws
+
+/// What a masonry card is built from, minus the closures (which can't be compared).
+struct CardInputs: Equatable {
+    var bookmark: ObjectIdentifier
+    var isSelected: Bool
+    var selectedIDs: Set<UUID>
+    var shareTargets: [ObjectIdentifier]
+    var showsUnfiledDot: Bool
+    var viewedFolderID: UUID?
+    /// The card list and the folder/tag lists, by array identity: a new list (any library change)
+    /// redraws every card, so no card keeps closures or menus built from an older list.
+    var library: UnsafeRawPointer?, folders: UnsafeRawPointer?, tags: UnsafeRawPointer?
+    var height: CGFloat
+}
+
+/// Redraws a card only when its own inputs change. Without it, selecting one card redrew every
+/// card on screen (their closures are new on every render, so SwiftUI can't tell they're the same):
+/// ~56 ms per click at 5,000 items. The bookmark's own changes still redraw it — the card's body
+/// observes the model itself.
+struct EquatableCard: View, Equatable {
+    let inputs: CardInputs
+    /// Keeps the arrays the addresses in `inputs` point at alive, so a freed buffer's address
+    /// can't be reused by a new array and look unchanged.
+    let sources: ([Bookmark], [Folder], [Tag])
+    let card: BookmarkCardView
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.inputs == rhs.inputs }
+
+    var body: some View { card }
 }

@@ -3,90 +3,40 @@ import SwiftData
 import ServiceManagement
 import KeyboardShortcuts
 
+/// Settings, one small view per tab: each reads only its own settings, so changing one doesn't
+/// redraw the others, and heavy things (the font list, login-item status) load only when their
+/// tab is shown — never in a view body.
 struct AppSettingsView: View {
-    @Query(sort: \Tag.name) private var allTags: [Tag]
-    @Environment(\.modelContext) private var modelContext
-    @State private var newTagName = ""
-    @AppStorage("cardFontDesign")  private var cardFontDesign  = "system"
-    @AppStorage(Trash.retentionKey) private var trashRetentionDays = Trash.defaultRetentionDays
-    @AppStorage(PriceWatch.enabledKey) private var priceWatchEnabled = false
-    @AppStorage(PriceWatch.thresholdKey) private var priceWatchThreshold = PriceWatch.defaultThreshold
-    @AppStorage("cardFontName")    private var cardFontName    = ""
-    @AppStorage("cardTitleSize")   private var cardTitleSize   = 12.0
-    @AppStorage("cardNoteSize")    private var cardNoteSize    = 14.0
-    @AppStorage("cardSizeScale")   private var cardSizeScale   = 1.0
-    @AppStorage("appearanceMode")     private var appearanceMode     = "system"
-    @AppStorage("showInDock")         private var showInDock         = false
-    @AppStorage("preferredCurrency")  private var preferredCurrency  = Locale.current.currency?.identifier ?? "USD"
-    @AppStorage("staleDaysThreshold") private var staleDaysThreshold = 90
-    @AppStorage("celebrateInboxZero") private var celebrateInboxZero = true
-    @AppStorage(SmartFolders.enabledKey) private var smartFoldersEnabled = true
-    @AppStorage("readerDefaultWeb")    private var readerDefaultWeb    = true
-    @AppStorage("captureShortcutKey")  private var captureShortcutKey  = "t"
-    @AppStorage("listShowSource")     private var listShowSource     = true
-    @AppStorage("listShowSaved")      private var listShowSaved      = true
-    @AppStorage("listShowLastOpened") private var listShowLastOpened = true
-    @AppStorage("listShowPrice")      private var listShowPrice      = true
-    @AppStorage("listShowTags")       private var listShowTags       = true
-
-    @State private var launchAtLogin    = false
-    @State private var systemFonts: [String] = []
-    @FocusState private var isNewTagFocused: Bool
-
-    // Sync tab state
-    @AppStorage("syncEnabled") private var syncEnabled = false
-    @State private var syncFolderName       = ""
-    @State private var displayedLastSync: Date? = nil
-    @State private var syncError: String?   = nil
-    @State private var syncSuccess          = false
-
-    private let currencies: [(code: String, label: String)] = [
-        ("AUD", "AUD – Australian Dollar"),
-        ("BRL", "BRL – Brazilian Real (R$)"),
-        ("CAD", "CAD – Canadian Dollar"),
-        ("CHF", "CHF – Swiss Franc (Fr)"),
-        ("CNY", "CNY – Chinese Yuan (¥)"),
-        ("DKK", "DKK – Danish Krone"),
-        ("EUR", "EUR – Euro (€)"),
-        ("GBP", "GBP – British Pound (£)"),
-        ("INR", "INR – Indian Rupee (₹)"),
-        ("JPY", "JPY – Japanese Yen (¥)"),
-        ("KRW", "KRW – Korean Won (₩)"),
-        ("MXN", "MXN – Mexican Peso"),
-        ("NOK", "NOK – Norwegian Krone"),
-        ("PLN", "PLN – Polish Złoty (zł)"),
-        ("SEK", "SEK – Swedish Krona"),
-        ("USD", "USD – US Dollar ($)"),
-    ]
-
     var body: some View {
         TabView {
-            generalTab
+            GeneralSettingsTab()
                 .tabItem { Label("General", systemImage: "gear") }
-
-            displayTab
+            DisplaySettingsTab()
                 .tabItem { Label("Display", systemImage: "rectangle.grid.2x2") }
-
-            tagsTab
+            WishlistSettingsTab()
+                .tabItem { Label("Wishlist", systemImage: "cart") }
+            LibrarySettingsTab()
+                .tabItem { Label("Library", systemImage: "books.vertical") }
+            TagsSettingsTab()
                 .tabItem { Label("Tags", systemImage: "tag") }
-
-            syncTab
+            SyncSettingsTab()
                 .tabItem { Label("Sync", systemImage: "arrow.triangle.2.circlepath") }
         }
-        .frame(width: 440, height: 540)
-        .onAppear {
-            launchAtLogin       = SMAppService.mainApp.status == .enabled
-            syncFolderName      = SyncService.syncFolderDisplayName
-            displayedLastSync   = SyncService.lastSyncDate
-            if systemFonts.isEmpty {
-                systemFonts = NSFontManager.shared.availableFontFamilies.sorted()
-            }
-        }
+        .frame(width: 460, height: 540)
     }
+}
 
-    // MARK: - General tab
+// MARK: - General
 
-    private var generalTab: some View {
+/// How booklist runs: theme, Dock / login, shortcuts.
+private struct GeneralSettingsTab: View {
+    @AppStorage("appearanceMode")     private var appearanceMode     = "system"
+    @AppStorage("showInDock")         private var showInDock         = false
+    @AppStorage("captureShortcutKey") private var captureShortcutKey = "t"
+    @State private var launchAtLogin = false
+    @State private var loginNeedsApproval = false
+
+    var body: some View {
         Form {
             Section("Appearance") {
                 Picker("Theme", selection: $appearanceMode) {
@@ -95,77 +45,6 @@ struct AppSettingsView: View {
                     Text("Dark").tag("dark")
                 }
                 .pickerStyle(.segmented)
-            }
-
-            Section {
-                KeyboardShortcuts.Recorder("Save link from anywhere", name: .captureFromAnywhere)
-
-                Picker("Save link in booklist", selection: $captureShortcutKey) {
-                    Text("⌘T").tag("t")
-                    Text("⌘N").tag("n")
-                    Text("⌘B").tag("b")
-                    Text("⌘K").tag("k")
-                    Text("None").tag("none")
-                }
-                .pickerStyle(.menu)
-            } header: {
-                Text("Shortcuts")
-            } footer: {
-                Text("Copy a link in any app, press your shortcut, and booklist opens with it ready to save.")
-                    .foregroundStyle(.secondary)
-            }
-
-            Section("Reader") {
-                Picker("Default view", selection: $readerDefaultWeb) {
-                    Text("Web preview").tag(true)
-                    Text("Reader").tag(false)
-                }
-                .pickerStyle(.segmented)
-            }
-
-            Section {
-                Picker("Currency", selection: $preferredCurrency) {
-                    ForEach(currencies, id: \.code) { currency in
-                        Text(currency.label).tag(currency.code)
-                    }
-                }
-                Toggle("Watch for price drops", isOn: $priceWatchEnabled)
-                Picker("Show a drop of", selection: $priceWatchThreshold) {
-                    ForEach(PriceWatch.thresholdChoices, id: \.self) { percent in
-                        Text(percent == 0 ? "Any amount" : "\(percent)% or more").tag(percent)
-                    }
-                }
-                .disabled(!priceWatchEnabled)
-            } header: {
-                Text("Wishlist")
-            } footer: {
-                Text("Choose up to \(PriceWatch.limit) items with Watch Price (right-click an item, or in its preview). While booklist is open, it re-reads their prices every 5 days, one shop at a time. A lower price is checked again the next day before it shows as \"↓ €12\" on the card. Price rises are ignored. AliExpress can't be checked.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Toggle("Smart folders", isOn: $smartFoldersEnabled)
-            } header: {
-                Text("Smart Folders")
-            } footer: {
-                Text("Filter or search any view, then click Save as Smart Folder: it keeps showing whatever matches. Turning this off hides them; they're kept for when you turn it back on.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Picker("Empty automatically", selection: $trashRetentionDays) {
-                    ForEach(Trash.retentionChoices, id: \.self) { days in
-                        Text(days > 0 ? "After \(days) days" : "Never").tag(days)
-                    }
-                }
-            } header: {
-                Text("Trash")
-            } footer: {
-                Text("Deleted items wait in the Trash so you can restore them, then are deleted for good.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
 
             Section("System") {
@@ -185,9 +64,10 @@ struct AppSettingsView: View {
                         } catch {
                             launchAtLogin = SMAppService.mainApp.status == .enabled
                         }
+                        loginNeedsApproval = SMAppService.mainApp.status == .requiresApproval
                     }
 
-                if SMAppService.mainApp.status == .requiresApproval {
+                if loginNeedsApproval {
                     HStack(spacing: 6) {
                         Image(systemName: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
@@ -202,13 +82,54 @@ struct AppSettingsView: View {
                     }
                 }
             }
+            Section {
+                KeyboardShortcuts.Recorder("Save link from anywhere", name: .captureFromAnywhere)
+
+                Picker("Save link in booklist", selection: $captureShortcutKey) {
+                    Text("⌘T").tag("t")
+                    Text("⌘N").tag("n")
+                    Text("⌘B").tag("b")
+                    Text("⌘K").tag("k")
+                    Text("None").tag("none")
+                }
+                .pickerStyle(.menu)
+            } header: {
+                Text("Shortcuts")
+            } footer: {
+                Text("Copy a link in any app, press your shortcut, and booklist opens with it ready to save.")
+                    .foregroundStyle(.secondary)
+            }
+
         }
         .formStyle(.grouped)
+        .task {
+            // A call to a system service — once per visit, not on every redraw.
+            let status = SMAppService.mainApp.status
+            launchAtLogin = status == .enabled
+            loginNeedsApproval = status == .requiresApproval
+        }
     }
+}
 
-    // MARK: - Display tab
+// MARK: - Display
 
-    private var displayTab: some View {
+private struct DisplaySettingsTab: View {
+    @AppStorage("cardFontDesign")     private var cardFontDesign     = "system"
+    @AppStorage("cardFontName")       private var cardFontName       = ""
+    @AppStorage("cardTitleSize")      private var cardTitleSize      = 12.0
+    @AppStorage("cardNoteSize")       private var cardNoteSize       = 14.0
+    @AppStorage("cardSizeScale")      private var cardSizeScale      = 1.0
+    @AppStorage("staleDaysThreshold") private var staleDaysThreshold = 90
+    @AppStorage("celebrateInboxZero") private var celebrateInboxZero = true
+    @AppStorage("readerDefaultWeb")   private var readerDefaultWeb   = true
+    @AppStorage("listShowSource")     private var listShowSource     = true
+    @AppStorage("listShowSaved")      private var listShowSaved      = true
+    @AppStorage("listShowLastOpened") private var listShowLastOpened = true
+    @AppStorage("listShowPrice")      private var listShowPrice      = true
+    @AppStorage("listShowTags")       private var listShowTags       = true
+    @State private var systemFonts: [String] = []
+
+    var body: some View {
         Form {
             Section("Typography") {
                 Picker("Font", selection: $cardFontName) {
@@ -290,6 +211,14 @@ struct AppSettingsView: View {
                 Toggle("Confetti when the Inbox or Wishlist is emptied", isOn: $celebrateInboxZero)
             }
 
+            Section("Reader") {
+                Picker("Default view", selection: $readerDefaultWeb) {
+                    Text("Web preview").tag(true)
+                    Text("Reader").tag(false)
+                }
+                .pickerStyle(.segmented)
+            }
+
             Section {
                 Toggle("Source", isOn: $listShowSource)
                 Toggle("Saved", isOn: $listShowSaved)
@@ -304,11 +233,116 @@ struct AppSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .task {
+            // ~130 ms the first time: only when this tab is opened.
+            if systemFonts.isEmpty { systemFonts = NSFontManager.shared.availableFontFamilies.sorted() }
+        }
     }
+}
 
-    // MARK: - Sync tab
+// MARK: - Wishlist
 
-    private var syncTab: some View {
+private struct WishlistSettingsTab: View {
+    @AppStorage("preferredCurrency") private var preferredCurrency = Locale.current.currency?.identifier ?? "USD"
+    @AppStorage(PriceWatch.enabledKey) private var priceWatchEnabled = false
+    @AppStorage(PriceWatch.thresholdKey) private var priceWatchThreshold = PriceWatch.defaultThreshold
+
+    private let currencies: [(code: String, label: String)] = [
+        ("AUD", "AUD – Australian Dollar"),
+        ("BRL", "BRL – Brazilian Real (R$)"),
+        ("CAD", "CAD – Canadian Dollar"),
+        ("CHF", "CHF – Swiss Franc (Fr)"),
+        ("CNY", "CNY – Chinese Yuan (¥)"),
+        ("DKK", "DKK – Danish Krone"),
+        ("EUR", "EUR – Euro (€)"),
+        ("GBP", "GBP – British Pound (£)"),
+        ("INR", "INR – Indian Rupee (₹)"),
+        ("JPY", "JPY – Japanese Yen (¥)"),
+        ("KRW", "KRW – Korean Won (₩)"),
+        ("MXN", "MXN – Mexican Peso"),
+        ("NOK", "NOK – Norwegian Krone"),
+        ("PLN", "PLN – Polish Złoty (zł)"),
+        ("SEK", "SEK – Swedish Krona"),
+        ("USD", "USD – US Dollar ($)"),
+    ]
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Currency", selection: $preferredCurrency) {
+                    ForEach(currencies, id: \.code) { currency in
+                        Text(currency.label).tag(currency.code)
+                    }
+                }
+                Toggle("Watch for price drops", isOn: $priceWatchEnabled)
+                Picker("Show a drop of", selection: $priceWatchThreshold) {
+                    ForEach(PriceWatch.thresholdChoices, id: \.self) { percent in
+                        Text(percent == 0 ? "Any amount" : "\(percent)% or more").tag(percent)
+                    }
+                }
+                .disabled(!priceWatchEnabled)
+            } header: {
+                Text("Wishlist")
+            } footer: {
+                Text("Choose up to \(PriceWatch.limit) items with Watch Price (right-click an item, or in its preview). While booklist is open, it re-reads their prices every 5 days, one shop at a time. A lower price is checked again the next day before it shows as \"↓ €12\" on the card. Price rises are ignored. AliExpress can't be checked.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Library
+
+/// Smart folders and the Trash.
+private struct LibrarySettingsTab: View {
+    @AppStorage(SmartFolders.enabledKey) private var smartFoldersEnabled = true
+    @AppStorage(Trash.retentionKey) private var trashRetentionDays = Trash.defaultRetentionDays
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Smart folders", isOn: $smartFoldersEnabled)
+            } header: {
+                Text("Smart Folders")
+            } footer: {
+                Text("Filter or search any view, then click Save as Smart Folder: it keeps showing whatever matches. Turning this off hides them; they're kept for when you turn it back on.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Picker("Empty automatically", selection: $trashRetentionDays) {
+                    ForEach(Trash.retentionChoices, id: \.self) { days in
+                        Text(days > 0 ? "After \(days) days" : "Never").tag(days)
+                    }
+                }
+            } header: {
+                Text("Trash")
+            } footer: {
+                Text("Deleted items wait in the Trash so you can restore them, then are deleted for good.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Sync
+
+private struct SyncSettingsTab: View {
+    @Environment(\.modelContext) private var modelContext
+    @AppStorage("syncEnabled") private var syncEnabled = false
+    @State private var syncFolderName       = ""
+    @State private var displayedLastSync: Date? = nil
+    @State private var syncError: String?   = nil
+    @State private var syncSuccess          = false
+
+    var body: some View {
         Form {
             Section {
                 Toggle("Auto-sync on launch and quit", isOn: $syncEnabled)
@@ -351,7 +385,7 @@ struct AppSettingsView: View {
                     }
                     Spacer()
                     Button("Sync Now") { syncNow() }
-                        .disabled(SyncService.syncFolderURL == nil)
+                        .disabled(syncFolderName == "Not configured")
                 }
 
                 if let error = syncError {
@@ -368,6 +402,10 @@ struct AppSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .task {
+            syncFolderName    = SyncService.syncFolderDisplayName
+            displayedLastSync = SyncService.lastSyncDate
+        }
     }
 
     private func syncNow() {
@@ -391,7 +429,15 @@ struct AppSettingsView: View {
         }
     }
 
-    // MARK: - Tag creation
+}
+
+// MARK: - Tags
+
+private struct TagsSettingsTab: View {
+    @Query(sort: \Tag.name) private var allTags: [Tag]
+    @Environment(\.modelContext) private var modelContext
+    @State private var newTagName = ""
+    @FocusState private var isNewTagFocused: Bool
 
     private func createTag() {
         let name = newTagName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -402,9 +448,7 @@ struct AppSettingsView: View {
         newTagName = ""
     }
 
-    // MARK: - Tags tab
-
-    private var tagsTab: some View {
+    var body: some View {
         VStack(spacing: 0) {
             // Creation row — sits above the List to avoid the List's default top inset
             HStack(spacing: 8) {

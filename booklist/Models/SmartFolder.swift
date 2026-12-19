@@ -28,7 +28,7 @@ final class SmartFolder {
 
 /// Settings for smart folders.
 enum SmartFolders {
-    /// Settings › General: off hides the sidebar section and the Save button (folders are kept).
+    /// Settings › Library: off hides the sidebar section and the Save button (folders are kept).
     nonisolated static let enabledKey = "smartFoldersEnabled"
     /// The sidebar section's disclosure state; collapsed until opened (or a folder is saved).
     nonisolated static let expandedKey = "smartFoldersExpanded"
