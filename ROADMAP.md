@@ -260,7 +260,7 @@ Leroy Merlin €298.43 → €276.75; many went up). Two things to handle:
 - Amazon's page price can be a different offer/variant than when saved (all 3 checked differed).
   Drops only, plus the threshold, limit the damage; a false drop is still possible.
 
-**1.7 release:** ✅ fixture `LibraryFixture_1_7` · ✅ tests green · ✅ beta 1.7 (1) built (check-beta vs 1.3 (6): OK to send; includes 1.5 + 1.6) · ⬜ upgrade rehearsal 1.3 (6) → 1.7 (1) (Ivan) · ⬜ sent · ⬜ feedback
+**1.7 release:** ✅ fixture `LibraryFixture_1_7` · ✅ tests green · ✅ beta 1.7 (1) built (check-beta vs 1.3 (6): OK to send; includes 1.5 + 1.6) · superseded by 1.8 (1), never sent
 
 ---
 
@@ -300,7 +300,7 @@ Steps
 - [x] Settings › General › Smart Folders switch (on by default)
 - [x] UI test `testSmartFolder` (save, reopen, delete); ⬜ fixture + release checks before the beta
 
-**1.8 release:** ⬜ fixture `LibraryFixture_1_8` · ✅ tests green · ⬜ beta · ⬜ feedback
+**1.8 release:** ✅ fixture `LibraryFixture_1_8` · ✅ tests green · ✅ beta 1.8 (1) built (check-beta vs 1.3 (6): OK to send; includes 1.5–1.7) · ⬜ upgrade rehearsal 1.3 (6) → 1.8 (1) (Ivan) · ⬜ sent · ⬜ feedback
 
 ---
 

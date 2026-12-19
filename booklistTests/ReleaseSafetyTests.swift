@@ -262,4 +262,41 @@ struct ReleaseSafetyTests {
         try context.save()
         #expect(try context.fetchCount(FetchDescriptor<Bookmark>()) == 41)
     }
+
+    @Test("A library written by 1.8 opens with its smart folders and their filters intact")
+    func opensLibraryFrom1_8() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fixture-1.8-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let storeURL = folder.appendingPathComponent("default.store")
+        #expect(!LibraryFixture_1_8.storeData.isEmpty)
+        try LibraryFixture_1_8.storeData.write(to: storeURL)
+
+        let container = try ModelContainer(for: booklistApp.schema, configurations: ModelConfiguration(url: storeURL))
+        let context = ModelContext(container)
+        let bookmarks = try context.fetch(FetchDescriptor<Bookmark>())
+        #expect(bookmarks.count == 40)
+        #expect(try context.fetchCount(FetchDescriptor<Folder>()) == 3)
+        #expect(try context.fetchCount(FetchDescriptor<Tag>()) == 2)
+        #expect(bookmarks.filter(\.isTrashed).count == 3 && bookmarks.filter(\.isPriceWatched).count == 4)
+        #expect(bookmarks.filter(\.isArchived).count == 4)
+
+        // 1.8: smart folders, in order, with every filter field.
+        let smart = try context.fetch(FetchDescriptor<SmartFolder>(sortBy: [SortDescriptor(\.sortOrder)]))
+        #expect(smart.map(\.name) == ["Cheap wishes", "Unopened design"])
+        let wishTag = try #require(UUID(uuidString: "7A000000-0000-0000-0000-000000000002"))
+        let designID = try #require(UUID(uuidString: "D0000000-0000-0000-0000-000000000001"))
+        #expect(smart[0].filter == SmartFilter(scope: .wishlist, tagIDs: [wishTag], priceUnder: 20))
+        #expect(smart[1].filter == SmartFilter(scope: .folder(designID), search: "fixture", notOpened: .days30, host: "fixture.example"))
+        #expect(smart[0].createdAt == Date(timeIntervalSince1970: 1_790_000_000 + 50 * 86_400))
+        // The saved filter still finds the same items: wishlist, unfiled, tagged, under 20.
+        let now = Date()
+        let cheap = bookmarks.filter { $0.collection == nil && $0.itemType == .wishlistItem && !$0.isArchived && !$0.isTrashed
+            && smart[0].filter.matches($0, now: now) }
+        #expect(cheap.map(\.title).sorted() == ["Fixture 15", "Fixture 5"])
+
+        context.insert(SmartFolder(name: "Added after update", filter: SmartFilter(search: "x")))
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<SmartFolder>()) == 3)
+    }
 }
