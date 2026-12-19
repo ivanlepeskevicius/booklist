@@ -20,6 +20,7 @@ struct AppSettingsView: View {
     @AppStorage("preferredCurrency")  private var preferredCurrency  = Locale.current.currency?.identifier ?? "USD"
     @AppStorage("staleDaysThreshold") private var staleDaysThreshold = 90
     @AppStorage("celebrateInboxZero") private var celebrateInboxZero = true
+    @AppStorage(SmartFolders.enabledKey) private var smartFoldersEnabled = true
     @AppStorage("readerDefaultWeb")    private var readerDefaultWeb    = true
     @AppStorage("captureShortcutKey")  private var captureShortcutKey  = "t"
     @AppStorage("listShowSource")     private var listShowSource     = true
@@ -139,6 +140,16 @@ struct AppSettingsView: View {
                 Text("Wishlist")
             } footer: {
                 Text("Choose up to \(PriceWatch.limit) items with Watch Price (right-click an item, or in its preview). While booklist is open, it re-reads their prices every 5 days, one shop at a time. A lower price is checked again the next day before it shows as \"↓ €12\" on the card. Price rises are ignored. AliExpress can't be checked.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Smart folders", isOn: $smartFoldersEnabled)
+            } header: {
+                Text("Smart Folders")
+            } footer: {
+                Text("Filter or search any view, then click Save as Smart Folder: it keeps showing whatever matches. Turning this off hides them; they're kept for when you turn it back on.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

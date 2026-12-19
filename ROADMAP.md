@@ -38,7 +38,7 @@ section, and pick up where we left off.
 | **1.5** | Calm library: Archive ("Let go") + Rediscover | Yes | 🔄 beta built |
 | **1.6** | Find & tidy: Spotlight + duplicate / broken-link cleanup | No | 🔄 Tidy Up done, Spotlight skipped |
 | **1.7** | Wishlist price-drop alerts | Yes | ✅ built (not released) |
-| Parked | Smart folders | — | ⏸ |
+| **1.8** | Smart folders (saved searches) | Yes | ✅ built (not released) |
 | Dropped | Shortcuts / Siri (App Intents) | — | ❌ |
 
 **Why this order:** 1.4 has no data changes, so it's low risk and gives testers something nice
@@ -264,17 +264,49 @@ Leroy Merlin €298.43 → €276.75; many went up). Two things to handle:
 
 ---
 
+## Milestone 1.8 — Smart folders ✅
+
+Goal: saved searches in the sidebar that fill themselves ("Wishlist under €50", "#recipes not
+opened", "Everything from IKEA"). You never put items in them by hand.
+
+**Decisions (2026-12-19, Ivan):**
+- Created from what's on screen: filter/search the view as usual, then **Save as Smart Folder**
+  and give it a name. It remembers where you were (Inbox, Wishlist, All, Favorites, a folder) plus
+  every active filter. Editing = Rename, or **Update from Current Filters**; Delete removes only
+  the smart folder, never the items. No rule-builder form.
+- New filters, in the filter bar too: **Price under…** (wishlist items, via `PriceWatch.value`),
+  **Not opened** (never / in 30 / in 90 days), **Shop / website** (host of the link).
+- Stored **in the library**: a new `@Model SmartFolder` → synced, backed up, restored —
+  **data model change** (checklist, `LibraryFixture_1_8`, upgrade rehearsal).
+- Sidebar: own **Smart Folders** section between the Library rows and the folders,
+  **collapsed by default**, hidden until the first one exists. No count badges.
+- A Settings switch "Smart folders" (on by default). Off hides the sidebar section and the
+  Save button; saved smart folders are kept for when it's turned on again (Ivan, 2026-12-19).
+
+**Defaults (mine, change if wrong):** archived and trashed items never show (as everywhere);
+the filters live in one Codable value stored as `Data`, so later filters need no model change;
+if a smart folder's folder is deleted it searches All instead.
+
+Steps
+- [x] Filter value (`SmartFilter`: scope, search, tags, favorites, unread, price drop, price
+  under, not opened, host) + matching logic shared by the content area and smart folders; tests
+- [x] New filters in the filter bar: a Filter menu (Price Under €10–500, Not Opened, Website —
+  the view's 15 most common sites) and a removable chip per active choice
+- [x] `SmartFolder` model (`filterData` JSON) + sync/backup/recovery plumbing; tests
+- [x] Sidebar section (collapsed by default), `SidebarSelection.smartFolder(UUID)`, context menu
+  (Rename…, Delete Smart Folder). "Update Smart Folder" is a toolbar button inside the smart folder,
+  shown once its filters were changed (the context menu can't see the open view's filters)
+- [x] "Save as Smart Folder" toolbar button while a search/filter is active (name prefilled)
+- [x] Settings › General › Smart Folders switch (on by default)
+- [x] UI test `testSmartFolder` (save, reopen, delete); ⬜ fixture + release checks before the beta
+
+**1.8 release:** ⬜ fixture `LibraryFixture_1_8` · ✅ tests green · ⬜ beta · ⬜ feedback
+
+---
+
 ## Parked ⏸
 
-### Smart folders
-Saved searches that fill themselves, e.g. "Saved this week", "Wishlist under €50",
-"Tagged #recipes and not opened". They'd appear in the sidebar like folders but you never put
-items in them by hand.
-
-Possible shape: when a search + filters is active, a "Save as Smart Folder" button. The smart
-folder just remembers those filters. No rule-builder UI at first.
-
-Revisit after 1.6, once Archive, read/unread and Tidy Up exist, since those add useful filters.
+_Smart folders moved to Milestone 1.8 (2026-12-19)._
 
 ## Dropped ❌
 - **Shortcuts / Siri (App Intents)**: not planned (decided 2026-12-18).

@@ -24,7 +24,7 @@ struct StressTests {
 
     private func makeLibrary(count: Int = itemCount) throws -> Library {
         let container = try ModelContainer(
-            for: Bookmark.self, Folder.self, Tag.self,
+            for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         let context = container.mainContext

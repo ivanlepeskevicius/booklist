@@ -15,7 +15,7 @@ struct FolderTreeTests {
 
         @Test("A nested folder's path lists its parents, top level first")
         func nested() throws {
-            let container = try ModelContainer(for: Bookmark.self, Folder.self, Tag.self,
+            let container = try ModelContainer(for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                                                configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             let ctx = ModelContext(container)
             let clothes = Folder(name: "Clothes")
@@ -37,7 +37,7 @@ struct FolderTreeTests {
         private func makeContext() throws -> ModelContext {
             let config = ModelConfiguration(isStoredInMemoryOnly: true)
             let container = try ModelContainer(
-                for: Bookmark.self, Folder.self, Tag.self,
+                for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                 configurations: config
             )
             return ModelContext(container)
@@ -145,7 +145,7 @@ struct FolderTreeTests {
         private func makeContext() throws -> ModelContext {
             let config = ModelConfiguration(isStoredInMemoryOnly: true)
             let container = try ModelContainer(
-                for: Bookmark.self, Folder.self, Tag.self,
+                for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                 configurations: config
             )
             return ModelContext(container)
@@ -244,7 +244,7 @@ struct FolderTreeTests {
         private func makeContext() throws -> ModelContext {
             let config = ModelConfiguration(isStoredInMemoryOnly: true)
             let container = try ModelContainer(
-                for: Bookmark.self, Folder.self, Tag.self,
+                for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                 configurations: config
             )
             return ModelContext(container)
@@ -328,7 +328,7 @@ struct FolderTreeTests {
         private func makeContext() throws -> ModelContext {
             let config = ModelConfiguration(isStoredInMemoryOnly: true)
             let container = try ModelContainer(
-                for: Bookmark.self, Folder.self, Tag.self,
+                for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                 configurations: config
             )
             return ModelContext(container)
@@ -419,7 +419,7 @@ struct FolderTreeTests {
         private func makeContext() throws -> ModelContext {
             let config = ModelConfiguration(isStoredInMemoryOnly: true)
             let container = try ModelContainer(
-                for: Bookmark.self, Folder.self, Tag.self,
+                for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                 configurations: config
             )
             return ModelContext(container)
@@ -482,7 +482,7 @@ struct FolderTreeTests {
 
         /// Design (UI, Typography), Music (Jazz), Reading — like the sample library.
         private func makeLibrary() throws -> (ModelContext, [String: Folder]) {
-            let ctx = ModelContext(try ModelContainer(for: Bookmark.self, Folder.self, Tag.self,
+            let ctx = ModelContext(try ModelContainer(for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                                                       configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
             let design = Folder(name: "Design", sortOrder: 0)
             let music = Folder(name: "Music", sortOrder: 1)

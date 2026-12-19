@@ -15,8 +15,17 @@ struct TagFilterBar: View {
     var unreadOnly: Binding<Bool>? = nil
     /// The "Price dropped" chip, after Unread. nil = no chip (nothing in the view got cheaper).
     var priceDropsOnly: Binding<Bool>? = nil
+    /// The Filter menu (also saved by smart folders). `priceUnder` nil = not offered (no prices here).
+    var priceUnder: Binding<Decimal?>? = nil
+    var notOpened: Binding<SmartFilter.NotOpened?>? = nil
+    var site: Binding<String?>? = nil
+    /// The view's websites, most items first.
+    var sites: [String] = []
+    var currencySymbol = "€"
 
     @State private var isExpanded = false
+
+    static let priceSteps = [10, 25, 50, 100, 250, 500]
 
     /// Tags on items in the view, or still selected (so a selected chip can always be turned off),
     /// filter; the rest are listed for reference. Both keep `tags`' order.
@@ -30,6 +39,16 @@ struct TagFilterBar: View {
     }
 
     var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            filterMenu
+            filterContent
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 7)
+    }
+
+    @ViewBuilder
+    private var filterContent: some View {
         Group {
             if isExpanded {
                 // Grows with the tags up to a limit, then scrolls.
@@ -41,8 +60,6 @@ struct TagFilterBar: View {
                 collapsedContent
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 7)
     }
 
     private var collapsedContent: some View {
@@ -52,6 +69,7 @@ struct TagFilterBar: View {
                     if let favoritesOnly { favoritesChip(favoritesOnly) }
                     if let unreadOnly { unreadChip(unreadOnly) }
                     if let priceDropsOnly { priceDropChip(priceDropsOnly) }
+                    activeFilterChips
                     if used.isEmpty && !unused.isEmpty {
                         Text("No tags in this view")
                             .font(.caption)
@@ -71,6 +89,7 @@ struct TagFilterBar: View {
                     if let favoritesOnly { favoritesChip(favoritesOnly) }
                     if let unreadOnly { unreadChip(unreadOnly) }
                     if let priceDropsOnly { priceDropChip(priceDropsOnly) }
+                    activeFilterChips
                     if used.isEmpty {
                         Text("No tags in this view")
                             .font(.caption)
@@ -175,6 +194,82 @@ struct TagFilterBar: View {
         }
         .buttonStyle(.plain)
         .help(isOn.wrappedValue ? "Show everything" : "Show only items that got cheaper")
+    }
+
+    // MARK: - Filter menu
+
+    private var filterMenu: some View {
+        Menu {
+            if let priceUnder {
+                Menu("Price Under") {
+                    ForEach(Self.priceSteps, id: \.self) { amount in
+                        Toggle("\(currencySymbol)\(amount)", isOn: Binding(
+                            get: { priceUnder.wrappedValue == Decimal(amount) },
+                            set: { priceUnder.wrappedValue = $0 ? Decimal(amount) : nil }))
+                    }
+                }
+            }
+            if let notOpened {
+                Menu("Not Opened") {
+                    ForEach(SmartFilter.NotOpened.allCases, id: \.self) { choice in
+                        Toggle(choice.title, isOn: Binding(
+                            get: { notOpened.wrappedValue == choice },
+                            set: { notOpened.wrappedValue = $0 ? choice : nil }))
+                    }
+                }
+            }
+            if let site {
+                let choices = site.wrappedValue.map { current in sites.contains(current) ? sites : [current] + sites } ?? sites
+                if !choices.isEmpty {
+                    Menu("Website") {
+                        ForEach(choices, id: \.self) { host in
+                            Toggle(host, isOn: Binding(
+                                get: { site.wrappedValue == host },
+                                set: { site.wrappedValue = $0 ? host : nil }))
+                        }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease.circle")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .padding(.top, 2)
+        .help("More filters: price, not opened, website")
+        .accessibilityLabel("Filter")
+    }
+
+    /// One removable chip per Filter-menu choice that's on.
+    @ViewBuilder
+    private var activeFilterChips: some View {
+        if let priceUnder, let amount = priceUnder.wrappedValue {
+            removableChip("Under \(currencySymbol)\(amount)") { priceUnder.wrappedValue = nil }
+        }
+        if let notOpened, let choice = notOpened.wrappedValue {
+            removableChip(choice.title) { notOpened.wrappedValue = nil }
+        }
+        if let site, let host = site.wrappedValue {
+            removableChip(host) { site.wrappedValue = nil }
+        }
+    }
+
+    private func removableChip(_ title: String, remove: @escaping () -> Void) -> some View {
+        Button(action: remove) {
+            HStack(spacing: 4) {
+                Text(title)
+                Image(systemName: "xmark").imageScale(.small)
+            }
+            .font(.caption)
+            .fontWeight(.semibold)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(Color.accentColor, in: Capsule())
+            .foregroundStyle(.white)
+        }
+        .buttonStyle(.plain)
+        .help("Remove this filter")
     }
 
     /// Outlined and muted: visibly a tag, but clearly not one that filters this view.

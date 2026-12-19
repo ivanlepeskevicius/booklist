@@ -97,7 +97,7 @@ struct WelcomeTests {
 
     @Test("Starter items: three unread links in the Inbox, an empty folder to file them into")
     func starterItems() throws {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         Welcome.insertStarterItems(into: context)
@@ -160,7 +160,7 @@ struct RediscoverTests {
 
     @Test("Today's picks are remembered: acting on one doesn't pull in a replacement")
     func picksAreRemembered() throws {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         for index in 0..<6 {
@@ -188,7 +188,7 @@ struct RediscoverTests {
 
     @Test("Three links and three wishlist items; Show More brings new ones until none are left")
     func batches() throws {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         for index in 0..<7 {
@@ -223,7 +223,7 @@ struct RediscoverTests {
 
     @Test("Items in the Trash are never picked")
     func trashedNotPicked() throws {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         let trashed = Bookmark(title: "Trashed", url: "https://example.com/t")
@@ -236,7 +236,7 @@ struct RediscoverTests {
 
     @Test("The Inbox strip moves to the next pick after Open, Keep and Let Go, then hides")
     func stripSequence() throws {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         for index in 0..<5 {
@@ -303,7 +303,7 @@ struct TidyUpTests {
 
     @Test("Merging keeps the best of every copy and deletes the others")
     func merge() throws {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         let folder = Folder(name: "Reading")
@@ -464,7 +464,7 @@ struct PriceWatchTests {
 
     @Test("Only watched, active wishlist items with a price that can be checked, oldest check first")
     func dueItems() throws {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         let now = Date(timeIntervalSince1970: 10_000_000)
@@ -495,7 +495,7 @@ struct PriceWatchTests {
 
     @Test("Price watch fields survive sync, backups and library recovery")
     func roundTrips() throws {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let item = Bookmark(title: "Lamp", url: "https://shop.example/lamp", itemType: .wishlistItem, price: "€99")
         item.priceWatchedDate = Date(timeIntervalSince1970: 6_000_000)
@@ -508,7 +508,7 @@ struct PriceWatchTests {
         let snapshot = try decoder.decode(SyncData.self, from: encoder.encode(SyncService.buildSnapshot(context: container.mainContext)))
         for restore in [true, false] {
             // Keep the container alive: a context whose container is gone crashes SwiftData.
-            let targetContainer = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+            let targetContainer = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                                      configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             let target = targetContainer.mainContext
             if restore { try SyncService.restore(syncData: snapshot, context: target) }
@@ -522,7 +522,7 @@ struct PriceWatchTests {
 
     @Test("At most 20 items are watched; archived and trashed ones don't count")
     func watchLimit() throws {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         func item(_ n: Int) -> Bookmark {
@@ -547,7 +547,7 @@ struct PriceWatchTests {
 
     @Test("Only wishlist items with a price on a checkable page can be watched")
     func whatCanBeWatched() throws {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         let noPrice = Bookmark(title: "a", url: "https://shop.example/a", itemType: .wishlistItem)
@@ -561,7 +561,7 @@ struct PriceWatchTests {
 
     @Test("Starting a watch checks soon; stopping forgets a waiting drop but keeps a found one")
     func watchAndStop() throws {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         let item = Bookmark(title: "Lamp", url: "https://shop.example/lamp", itemType: .wishlistItem, price: "€99")
@@ -574,5 +574,121 @@ struct PriceWatchTests {
         item.priceDropPending = "€90"
         PriceWatch.setWatched(item, to: false, context: context)
         #expect(!item.isPriceWatched && item.priceDropPending == nil && item.hasPriceDrop)
+    }
+}
+
+@Suite("Smart folders")
+@MainActor
+struct SmartFolderTests {
+    private func container() throws -> ModelContainer {
+        try ModelContainer(for: booklistApp.schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    }
+
+    @Test("A filter survives JSON; missing or unknown fields fall back instead of failing")
+    func decoding() throws {
+        let filter = SmartFilter(scope: .folder(UUID()), search: "lamp", tagIDs: [UUID()], favoritesOnly: true,
+                                 unreadOnly: true, priceDropsOnly: true, priceUnder: 50, notOpened: .days30, host: "ikea.com")
+        #expect(SmartFilter(data: filter.data) == filter)
+        #expect(SmartFilter(data: Data("{}".utf8)) == SmartFilter())
+        let future = Data(#"{"search":"x","notOpened":"someday","newThing":1}"#.utf8)
+        #expect(SmartFilter(data: future) == SmartFilter(search: "x"))
+    }
+
+    @Test("Website ignores www. and the path", arguments: [
+        ("https://www.ikea.com/es/es/p/1", Optional("ikea.com")),
+        ("https://IKEA.com", Optional("ikea.com")),
+        ("https://shop.example.co.uk/a", Optional("shop.example.co.uk")),
+        ("not a url", nil),
+    ])
+    func hosts(url: String, expected: String?) {
+        #expect(SmartFilter.host(of: url) == expected)
+    }
+
+    @Test("Price under, not opened and website match the right items")
+    func matching() throws {
+        let container = try container()
+        let context = container.mainContext
+        let now = Date(timeIntervalSince1970: 10_000_000)
+        func item(_ title: String, url: String = "https://www.ikea.com/x", price: String? = nil,
+                  openedDaysAgo: Double? = nil) -> Bookmark {
+            let b = Bookmark(title: title, url: url, itemType: price == nil ? .bookmark : .wishlistItem, price: price)
+            b.lastOpenedDate = openedDaysAgo.map { now.addingTimeInterval(-$0 * 86_400) }
+            context.insert(b)
+            return b
+        }
+        let cheap = item("cheap", price: "€19,99")
+        let pricey = item("pricey", price: "1.299,00 €")
+        let unreadable = item("unreadable", price: "ask")
+        let link = item("link", url: "https://example.com/a")
+        let recent = item("recent", url: "https://example.com/b", openedDaysAgo: 5)
+        let old = item("old", url: "https://example.com/c", openedDaysAgo: 45)
+
+        let under50 = SmartFilter(priceUnder: 50)
+        #expect([cheap, pricey, unreadable, link].map { under50.matches($0, now: now) } == [true, false, false, false])
+
+        let never = SmartFilter(notOpened: .never)
+        let days30 = SmartFilter(notOpened: .days30)
+        #expect([link, recent, old].map { never.matches($0, now: now) } == [true, false, false])
+        #expect([link, recent, old].map { days30.matches($0, now: now) } == [true, false, true])
+
+        let ikea = SmartFilter(host: "ikea.com")
+        #expect([cheap, link].map { ikea.matches($0, now: now) } == [true, false])
+
+        // Everything together narrows further; search still covers the title.
+        let both = SmartFilter(search: "CHE", priceUnder: 50, host: "ikea.com")
+        #expect([cheap, pricey].map { both.matches($0, now: now) } == [true, false])
+    }
+
+    @Test("A smart folder can be saved from Inbox, Favorites, Wishlist, All and folders only")
+    func scopes() {
+        let id = UUID()
+        for selection: SidebarSelection in [.inbox, .favorites, .wishlist, .all, .folder(id)] {
+            #expect(SmartFilter.Scope(selection)?.selection == selection)
+        }
+        for selection: SidebarSelection in [.archive, .rediscover, .trash, .smartFolder(id)] {
+            #expect(SmartFilter.Scope(selection) == nil)
+        }
+    }
+
+    @Test("Suggested names describe the filter")
+    func names() {
+        let tag = booklist.Tag(name: "recipes")
+        #expect(SmartFolders.suggestedName(for: SmartFilter(search: "lamp"), tags: [tag], currencySymbol: "€") == "lamp")
+        #expect(SmartFolders.suggestedName(for: SmartFilter(tagIDs: [tag.id]), tags: [tag], currencySymbol: "€") == "#recipes")
+        #expect(SmartFolders.suggestedName(for: SmartFilter(priceUnder: 50), tags: [], currencySymbol: "€") == "Under €50")
+        #expect(SmartFolders.suggestedName(for: SmartFilter(), tags: [], currencySymbol: "€") == "Smart Folder")
+    }
+
+    @Test("Smart folders survive sync, backups and library recovery; older files without them still load")
+    func roundTrips() throws {
+        let source = try container()
+        let tag = booklist.Tag(name: "recipes")
+        source.mainContext.insert(tag)
+        let filter = SmartFilter(scope: .wishlist, tagIDs: [tag.id], priceUnder: 50, notOpened: .days90, host: "ikea.com")
+        let smart = SmartFolder(name: "Cheap IKEA", filter: filter, sortOrder: 3)
+        source.mainContext.insert(smart)
+        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let snapshot = try decoder.decode(SyncData.self, from: encoder.encode(SyncService.buildSnapshot(context: source.mainContext)))
+        #expect(snapshot.smartFolders.count == 1)
+
+        let restored = try container()
+        try SyncService.restore(syncData: snapshot, context: restored.mainContext)
+        let copy = try #require(restored.mainContext.fetch(FetchDescriptor<SmartFolder>()).first)
+        #expect(copy.id == smart.id && copy.name == "Cheap IKEA" && copy.sortOrder == 3 && copy.filter == filter)
+
+        // Recovery into a library that already has a "recipes" tag: the filter follows that tag.
+        let merged = try container()
+        let existing = booklist.Tag(name: "Recipes")
+        merged.mainContext.insert(existing)
+        _ = try LibraryRecovery.merge(snapshot, into: merged.mainContext)
+        let mergedCopy = try #require(merged.mainContext.fetch(FetchDescriptor<SmartFolder>()).first)
+        #expect(mergedCopy.filter.tagIDs == [existing.id])
+
+        // A sync file from before 1.8 has no smart folders key.
+        var old = try JSONSerialization.jsonObject(with: encoder.encode(snapshot)) as? [String: Any] ?? [:]
+        old.removeValue(forKey: "smartFolders")
+        let oldData = try decoder.decode(SyncData.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(oldData.smartFolders.isEmpty)
     }
 }

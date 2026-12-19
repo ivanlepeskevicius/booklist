@@ -112,7 +112,7 @@ struct ShopImportTests {
     @Test("Import All saves every item into the chosen folder as a wishlist item")
     func saveAll() throws {
         let container = try ModelContainer(
-            for: Bookmark.self, Folder.self, booklist.Tag.self,
+            for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         let context = container.mainContext
@@ -146,7 +146,7 @@ struct ShopImportTests {
     @Test("Imported links arrive read — old saves, not new ones")
     func importedLinksArriveRead() throws {
         let container = try ModelContainer(
-            for: Bookmark.self, Folder.self, booklist.Tag.self,
+            for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         let context = container.mainContext

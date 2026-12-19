@@ -6,6 +6,8 @@ struct ContentAreaView: View {
     /// Unsorted (sorting happens in `filteredAndSorted`). Owned by ContentView's single library
     /// query (see there) — not queried here.
     let allBookmarks: [Bookmark]
+    /// Selects a sidebar item (a smart folder right after it's saved).
+    var select: (SidebarSelection) -> Void = { _ in }
     @Query private var allFolders: [Folder]
     @Query(sort: \Tag.name) private var allTags: [Tag]
 
@@ -40,6 +42,16 @@ struct ContentAreaView: View {
     @State private var unreadOnly = false
     /// The "Price dropped" chip: only wishlist items whose price watch found a drop.
     @State private var priceDropsOnly = false
+    /// The Filter menu: wishlist items under a price, not opened lately, one website.
+    @State private var priceUnder: Decimal?
+    @State private var notOpened: SmartFilter.NotOpened?
+    @State private var siteFilter: String?
+    @Query(sort: \SmartFolder.sortOrder) private var smartFolders: [SmartFolder]
+    @AppStorage(SmartFolders.enabledKey) private var smartFoldersEnabled = true
+    @AppStorage(SmartFolders.expandedKey) private var smartFoldersExpanded = false
+    @AppStorage("preferredCurrency") private var preferredCurrency = Locale.current.currency?.identifier ?? "USD"
+    @State private var showingSaveSmartFolder = false
+    @State private var smartFolderName = ""
     /// Bumped when the Inbox is emptied — plays the confetti.
     @State private var confettiTrigger = 0
     @AppStorage("celebrateInboxZero") private var celebrateInboxZero = true
@@ -70,10 +82,38 @@ struct ContentAreaView: View {
         case .rediscover:     return "Rediscover"
         case .trash:          return "Trash"
         case .folder(let id): return allFolders.first { $0.id == id }?.name ?? "Folder"
+        case .smartFolder:    return activeSmartFolder?.name ?? "Smart Folder"
         }
     }
 
-    private var isFiltering: Bool { !searchText.isEmpty || !selectedTagIDs.isEmpty || favoritesOnly || unreadOnly || priceDropsOnly }
+    private var isFiltering: Bool {
+        !searchText.isEmpty || !selectedTagIDs.isEmpty || favoritesOnly || unreadOnly || priceDropsOnly
+            || priceUnder != nil || notOpened != nil || siteFilter != nil
+    }
+
+    private var activeSmartFolder: SmartFolder? {
+        guard case .smartFolder(let id) = selection else { return nil }
+        return smartFolders.first { $0.id == id }
+    }
+
+    /// Where the items come from: the sidebar item, or for a smart folder the place it was saved
+    /// from (All when that folder no longer exists).
+    private var scopeSelection: SidebarSelection {
+        guard case .smartFolder = selection else { return selection }
+        guard let scope = activeSmartFolder?.filter.scope else { return .all }
+        if case .folder(let id) = scope, !allFolders.contains(where: { $0.id == id }) { return .all }
+        return scope.selection
+    }
+
+    /// What's on screen, as a smart folder would save it.
+    private var currentFilter: SmartFilter {
+        SmartFilter(scope: SmartFilter.Scope(scopeSelection) ?? .all, search: appliedSearch,
+                    tagIDs: selectedTagIDs, favoritesOnly: favoritesOnly, unreadOnly: unreadOnly,
+                    priceDropsOnly: priceDropsOnly, priceUnder: priceUnder, notOpened: notOpened,
+                    host: siteFilter)
+    }
+
+    private var currencySymbol: String { PriceFormatter.symbol(forCurrency: preferredCurrency) }
 
     /// Bookmarks belonging to the current sidebar selection, before search/tag filtering.
     /// Archived items only ever show in Archive (searching included — Ivan's choice), trashed
@@ -83,7 +123,7 @@ struct ContentAreaView: View {
         if selection == .archive { return allBookmarks.filter { $0.isArchived && !$0.isTrashed } }
         if selection == .rediscover { return [] }   // RediscoverView shows its own picks
         let allBookmarks = self.allBookmarks.filter { !$0.isArchived && !$0.isTrashed }
-        switch selection {
+        switch scopeSelection {
         case .inbox:
             // Only regular bookmarks with no folder
             return allBookmarks.filter { $0.collection == nil && $0.itemType == .bookmark }
@@ -93,7 +133,7 @@ struct ContentAreaView: View {
         case .wishlist:
             // Only unclassified wishlist items — mirrors Inbox behaviour
             return allBookmarks.filter { $0.collection == nil && $0.itemType == .wishlistItem }
-        case .all, .archive, .rediscover, .trash:
+        case .all, .archive, .rediscover, .trash, .smartFolder:
             return allBookmarks
         case .folder(let id):
             let ids = subtreeFolderIDs(rootID: id)
@@ -107,34 +147,11 @@ struct ContentAreaView: View {
     private func filteredAndSorted(_ scoped: [Bookmark]) -> [Bookmark] {
         var result = scoped
 
-        if favoritesOnly {
-            result = result.filter(\.isFavorite)
-        }
-        if unreadOnly {
-            result = result.filter(\.isUnread)
-        }
-        if priceDropsOnly {
-            result = result.filter(\.hasPriceDrop)
-        }
-
-        // Filter by selected tags (OR logic — show bookmarks that have any selected tag)
-        if !selectedTagIDs.isEmpty {
-            result = result.filter { bm in
-                bm.tags.contains { selectedTagIDs.contains($0.id) }
-            }
-        }
-
-        // Filter by search text. Tags are shown as "#name", so a leading "#" is ignored for tag matching.
-        if !appliedSearch.isEmpty {
-            let q = appliedSearch.lowercased()
-            let tagQuery = q.hasPrefix("#") ? String(q.dropFirst()) : q
-            result = result.filter {
-                $0.title.lowercased().contains(q) ||
-                ($0.note?.lowercased().contains(q) == true) ||
-                ($0.pageDescription?.lowercased().contains(q) == true) ||
-                $0.url.lowercased().contains(q) ||
-                (!tagQuery.isEmpty && $0.tags.contains { $0.name.lowercased().contains(tagQuery) })
-            }
+        // Chips, tags, the Filter menu and search — the same rules a smart folder uses.
+        let filter = currentFilter
+        if filter.hasFilters {
+            let now = Date()
+            result = result.filter { filter.matches($0, now: now) }
         }
 
         // 4. Apply sort. Each bookmark's sort key is read once up front: reading a SwiftData
@@ -184,6 +201,57 @@ struct ContentAreaView: View {
         return result
     }
 
+    // MARK: - Smart folders
+
+    /// "Save as Smart Folder" while filtering; in a smart folder, "Update" once its filters changed.
+    @ViewBuilder
+    private var smartFolderButton: some View {
+        if smartFoldersEnabled {
+            if let smart = activeSmartFolder {
+                let filter = currentFilter
+                if filter != smart.filter {
+                    Button {
+                        smart.filter = filter
+                        try? modelContext.save()
+                    } label: {
+                        Label("Update Smart Folder", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .help("Save the current filters to \u{201C}\(smart.name)\u{201D}")
+                }
+            } else if isFiltering, SmartFilter.Scope(selection) != nil {
+                Button {
+                    smartFolderName = SmartFolders.suggestedName(for: currentFilter, tags: allTags, currencySymbol: currencySymbol)
+                    showingSaveSmartFolder = true
+                } label: {
+                    Label("Save as Smart Folder", systemImage: "folder.badge.gearshape")
+                }
+                .help("Keep these filters as a smart folder in the sidebar")
+            }
+        }
+    }
+
+    private func saveSmartFolder() {
+        let name = smartFolderName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let smart = SmartFolder(name: name.isEmpty ? "Smart Folder" : name, filter: currentFilter,
+                                sortOrder: (smartFolders.map(\.sortOrder).max() ?? -1) + 1)
+        modelContext.insert(smart)
+        try? modelContext.save()
+        smartFoldersExpanded = true
+        select(.smartFolder(smart.id))
+    }
+
+    private func apply(_ filter: SmartFilter) {
+        searchText = filter.search
+        appliedSearch = filter.search
+        selectedTagIDs = filter.tagIDs
+        favoritesOnly = filter.favoritesOnly
+        unreadOnly = filter.unreadOnly
+        priceDropsOnly = filter.priceDropsOnly
+        priceUnder = filter.priceUnder
+        notOpened = filter.notOpened
+        siteFilter = filter.host
+    }
+
     // MARK: - Memo
 
     /// The filtered, sorted list and the tags in view, kept until something they depend on changes.
@@ -195,9 +263,7 @@ struct ContentAreaView: View {
         struct Key: Equatable {
             var library: UnsafeRawPointer?, count: Int
             var folders: UnsafeRawPointer?
-            var selection: SidebarSelection, search: String, tags: Set<UUID>, favoritesOnly: Bool
-            var unreadOnly: Bool
-            var priceDropsOnly: Bool
+            var selection: SidebarSelection, filter: SmartFilter
             var sort: SortOption, nonce: Int
         }
         var key: Key?
@@ -212,6 +278,10 @@ struct ContentAreaView: View {
         var hasUnread = false
         /// Whether the current view has any price drops — decides the Price dropped chip.
         var hasPriceDrops = false
+        /// Whether the view has wishlist items with a price — offers Filter › Price Under.
+        var hasPrices = false
+        /// The view's websites, most items first — Filter › Website.
+        var sites: [String] = []
         /// Items in the current view before search/tag filtering (the sidebar's count for Inbox).
         var scopedCount = 0
         /// Position of each bookmark in `bookmarks`, by ID.
@@ -223,8 +293,7 @@ struct ContentAreaView: View {
             library: allBookmarks.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
             count: allBookmarks.count,
             folders: allFolders.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
-            selection: selection, search: appliedSearch, tags: selectedTagIDs, favoritesOnly: favoritesOnly,
-            unreadOnly: unreadOnly, priceDropsOnly: priceDropsOnly, sort: sortOption, nonce: shuffleNonce
+            selection: selection, filter: currentFilter, sort: sortOption, nonce: shuffleNonce
         )
         if displayMemo.key != key {
             let scoped = scopedBookmarks
@@ -233,6 +302,10 @@ struct ContentAreaView: View {
             displayMemo.hasFavorites = scoped.contains(where: \.isFavorite)
             displayMemo.hasUnread = scoped.contains(where: \.isUnread)
             displayMemo.hasPriceDrops = scoped.contains(where: \.hasPriceDrop)
+            displayMemo.hasPrices = scoped.contains { $0.itemType == .wishlistItem && $0.price != nil }
+            let siteCounts = Dictionary(scoped.compactMap { SmartFilter.host(of: $0.url) }.map { ($0, 1) }, uniquingKeysWith: +)
+            displayMemo.sites = siteCounts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+                .prefix(15).map(\.key)
             displayMemo.scopedCount = scoped.count
             displayMemo.positions = Dictionary(displayMemo.bookmarks.enumerated().map { ($1.id, $0) },
                                                uniquingKeysWith: { first, _ in first })
@@ -261,7 +334,7 @@ struct ContentAreaView: View {
         let (bookmarks, scopedTagIDs, hasFavorites, hasUnread, hasPriceDrops) = displayed()
         let tags = TagFilterBar.split(allTags, usedIn: scopedTagIDs, selected: selectedTagIDs)
         // Redundant in Favorites itself. Stays while on, so it can always be turned off.
-        let showsFavoritesChip = selection != .favorites && (hasFavorites || favoritesOnly)
+        let showsFavoritesChip = scopeSelection != .favorites && (hasFavorites || favoritesOnly)
         let showsUnreadChip = hasUnread || unreadOnly
         let showsPriceDropChip = hasPriceDrops || priceDropsOnly
         let inboxCount = selection == .inbox ? displayMemo.scopedCount : nil
@@ -278,11 +351,17 @@ struct ContentAreaView: View {
                     if selection == .inbox {
                         RediscoverStrip()
                     }
-                    if !allTags.isEmpty || showsFavoritesChip || showsUnreadChip || showsPriceDropChip {
+                    if !allTags.isEmpty || showsFavoritesChip || showsUnreadChip || showsPriceDropChip
+                        || displayMemo.scopedCount > 0 || isFiltering {
                         TagFilterBar(used: tags.used, unused: tags.unused, selectedTagIDs: $selectedTagIDs,
                                      favoritesOnly: showsFavoritesChip ? $favoritesOnly : nil,
                                      unreadOnly: showsUnreadChip ? $unreadOnly : nil,
-                                     priceDropsOnly: showsPriceDropChip ? $priceDropsOnly : nil)
+                                     priceDropsOnly: showsPriceDropChip ? $priceDropsOnly : nil,
+                                     priceUnder: displayMemo.hasPrices || priceUnder != nil ? $priceUnder : nil,
+                                     notOpened: $notOpened,
+                                     site: $siteFilter,
+                                     sites: displayMemo.sites,
+                                     currencySymbol: currencySymbol)
                         Divider()
                     }
                     content(for: bookmarks)
@@ -364,6 +443,8 @@ struct ContentAreaView: View {
                 .help("View as Masonry (⌘1) or List (⌘2)")
 
                 viewOptionsMenu
+
+                smartFolderButton
 
                 if selection == .trash && !bookmarks.isEmpty {
                     Button("Empty Trash") {
@@ -461,8 +542,20 @@ struct ContentAreaView: View {
             favoritesOnly = false
             unreadOnly = false
             priceDropsOnly = false
+            priceUnder = nil
+            notOpened = nil
+            siteFilter = nil
             searchText = ""
             readerBookmark = nil
+            // A smart folder shows its saved filters in the bar, where they can be tweaked.
+            if let smart = activeSmartFolder { apply(smart.filter) }
+        }
+        .alert("Save as Smart Folder", isPresented: $showingSaveSmartFolder) {
+            TextField("Name", text: $smartFolderName)
+            Button("Save") { saveSmartFolder() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It keeps showing whatever matches these filters — nothing is moved.")
         }
         // Per-item view mode: restore on navigation (items never set keep the current mode),
         // remember whenever it changes — from the toolbar or the View menu.
@@ -711,6 +804,9 @@ struct ContentAreaView: View {
                     favoritesOnly = false
                     unreadOnly = false
                     priceDropsOnly = false
+                    priceUnder = nil
+                    notOpened = nil
+                    siteFilter = nil
                 }
             }
         } else if selection == .inbox && !allBookmarks.isEmpty {

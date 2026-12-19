@@ -6,6 +6,11 @@ struct SidebarView: View {
     /// Owned by ContentView's single library query (see there) — not queried here.
     let allBookmarks: [Bookmark]
     @Query(sort: \Folder.sortOrder) private var allFolders: [Folder]
+    @Query(sort: \SmartFolder.sortOrder) private var smartFolders: [SmartFolder]
+    @AppStorage(SmartFolders.enabledKey) private var smartFoldersEnabled = true
+    @AppStorage(SmartFolders.expandedKey) private var smartFoldersExpanded = false
+    @State private var smartFolderToRename: SmartFolder?
+    @State private var renameText = ""
 
     @Environment(\.modelContext) private var modelContext
 
@@ -51,6 +56,13 @@ struct SidebarView: View {
         allFolders.filter { $0.parent == nil }
     }
 
+    private func deleteSmartFolder(_ smart: SmartFolder) {
+        // Only the saved search goes; the items it showed are untouched.
+        if selection == .smartFolder(smart.id) { selection = .inbox }
+        modelContext.delete(smart)
+        try? modelContext.save()
+    }
+
     var body: some View {
         List(selection: $selection) {
             Label("Inbox", systemImage: "tray")
@@ -92,6 +104,19 @@ struct SidebarView: View {
             // No count: what's in the Trash is already dealt with.
             Label("Trash", systemImage: "trash")
                 .tag(SidebarSelection.trash)
+
+            if smartFoldersEnabled && !smartFolders.isEmpty {
+                // Saved searches; collapsed until opened. No counts: they aren't to-dos.
+                Section(isExpanded: $smartFoldersExpanded) {
+                    ForEach(smartFolders) { smart in
+                        Label(smart.name, systemImage: "folder.badge.gearshape")
+                            .tag(SidebarSelection.smartFolder(smart.id))
+                            .help("Shows whatever matches its filters — change them and click Update to save")
+                    }
+                } header: {
+                    Text("Smart Folders")
+                }
+            }
 
             Section {
                 HStack {
@@ -215,7 +240,41 @@ struct SidebarView: View {
                     Label("Delete Folder", systemImage: "trash")
                 }
             }
+            if selections.count == 1,
+               case .smartFolder(let id) = selections.first,
+               let smart = smartFolders.first(where: { $0.id == id }) {
+                Button {
+                    renameText = smart.name
+                    smartFolderToRename = smart
+                } label: {
+                    Label("Rename…", systemImage: "pencil")
+                }
+                Button(role: .destructive) {
+                    deleteSmartFolder(smart)
+                } label: {
+                    Label("Delete Smart Folder", systemImage: "trash")
+                }
+            }
         } primaryAction: { _ in }
+        .alert("Rename Smart Folder", isPresented: Binding(
+            get: { smartFolderToRename != nil },
+            set: { if !$0 { smartFolderToRename = nil } }
+        )) {
+            TextField("Name", text: $renameText)
+            Button("Rename") {
+                let name = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let smart = smartFolderToRename, !name.isEmpty {
+                    smart.name = name
+                    try? modelContext.save()
+                }
+                smartFolderToRename = nil
+            }
+            Button("Cancel", role: .cancel) { smartFolderToRename = nil }
+        }
+        // Turning smart folders off (Settings) leaves the one that was open.
+        .onChange(of: smartFoldersEnabled) {
+            if !smartFoldersEnabled, case .smartFolder = selection { selection = .inbox }
+        }
         .sheet(isPresented: $showingAddFolder) {
             FolderFormView(mode: .add(parentID: nil))
         }

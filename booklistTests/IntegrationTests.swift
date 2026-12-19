@@ -10,7 +10,7 @@ private typealias Tag = booklist.Tag
 
 private func makeContainer() throws -> ModelContainer {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
-    return try ModelContainer(for: Bookmark.self, Folder.self, Tag.self,
+    return try ModelContainer(for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                               configurations: config)
 }
 

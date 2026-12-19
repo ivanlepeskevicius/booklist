@@ -12,7 +12,7 @@ private typealias Tag = booklist.Tag
 struct BackupServiceTests {
 
     private func context(bookmarks: Int) throws -> ModelContext {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = ModelContext(container)
         for i in 0..<bookmarks { context.insert(Bookmark(title: "B\(i)", url: "https://b.example/\(i)")) }

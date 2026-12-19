@@ -302,6 +302,7 @@ struct booklistApp: App {
         Bookmark.self,
         Folder.self,
         Tag.self,
+        SmartFolder.self,
     ])
 
     /// groupContainer: .none pins the store to the app's own container. With the default

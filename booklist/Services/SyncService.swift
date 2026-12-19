@@ -126,8 +126,9 @@ struct SyncService {
         let folders   = try context.fetch(FetchDescriptor<Folder>())
         let tags      = try context.fetch(FetchDescriptor<Tag>())
         let bookmarks = try context.fetch(FetchDescriptor<Bookmark>())
+        let smartFolders = try context.fetch(FetchDescriptor<SmartFolder>())
 
-        return SyncData(
+        var snapshot = SyncData(
             version:    SyncData.currentVersion,
             exportedAt: Date(),
             folders: folders.map {
@@ -167,6 +168,10 @@ struct SyncService {
                 )
             }
         )
+        snapshot.smartFolders = smartFolders.map {
+            SmartFolderSnap(id: $0.id, name: $0.name, sortOrder: $0.sortOrder, createdAt: $0.createdAt, filter: $0.filter)
+        }
+        return snapshot
     }
 
     // MARK: - Restore
@@ -176,6 +181,7 @@ struct SyncService {
         try context.fetch(FetchDescriptor<Bookmark>()).forEach { context.delete($0) }
         try context.fetch(FetchDescriptor<Tag>()).forEach      { context.delete($0) }
         try context.fetch(FetchDescriptor<Folder>()).forEach   { context.delete($0) }
+        try context.fetch(FetchDescriptor<SmartFolder>()).forEach { context.delete($0) }
 
         // Folders — first pass: create without parent links
         var folderMap: [UUID: Folder] = [:]
@@ -231,6 +237,13 @@ struct SyncService {
             bm.priceDropFrom    = snap.priceDropFrom
             bm.priceDropPending = snap.priceDropPending
             context.insert(bm)
+        }
+
+        for snap in syncData.smartFolders {
+            let smart = SmartFolder(name: snap.name, filter: snap.filter, sortOrder: snap.sortOrder)
+            smart.id = snap.id
+            smart.createdAt = snap.createdAt
+            context.insert(smart)
         }
 
         try context.save()

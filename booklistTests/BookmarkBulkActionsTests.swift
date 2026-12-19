@@ -11,7 +11,7 @@ struct BookmarkBulkActionsTests {
     private func makeContext() throws -> ModelContext {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try ModelContainer(
-            for: Bookmark.self, Folder.self, Tag.self,
+            for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
             configurations: config
         )
         return ModelContext(container)
@@ -54,7 +54,7 @@ struct BookmarkBulkActionsTests {
     func deleteIsUndoable() throws {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try ModelContainer(
-            for: Bookmark.self, Folder.self, Tag.self,
+            for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
             configurations: config
         )
         let ctx = container.mainContext
@@ -80,7 +80,7 @@ struct BookmarkBulkActionsTests {
     func isAliveAfterDelete() throws {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try ModelContainer(
-            for: Bookmark.self, Folder.self, Tag.self,
+            for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
             configurations: config
         )
         let ctx = container.mainContext

@@ -16,6 +16,7 @@ nonisolated enum SidebarSelection: Hashable {
     case rediscover
     case trash
     case folder(UUID)
+    case smartFolder(UUID)
 }
 
 // MARK: - View mode
@@ -47,6 +48,7 @@ nonisolated extension SidebarSelection {
         case .rediscover:     "rediscover"
         case .trash:          "trash"
         case .folder(let id): "folder-\(id.uuidString)"
+        case .smartFolder(let id): "smart-\(id.uuidString)"
         }
     }
 }
@@ -150,7 +152,7 @@ struct ContentView: View {
         NavigationSplitView {
             SidebarView(selection: $selection, allBookmarks: allBookmarks)
         } detail: {
-            ContentAreaView(selection: selection ?? .inbox, allBookmarks: allBookmarks)
+            ContentAreaView(selection: selection ?? .inbox, allBookmarks: allBookmarks) { selection = $0 }
         }
         .navigationSplitViewStyle(.balanced)
         .preferredColorScheme(preferredColorScheme)

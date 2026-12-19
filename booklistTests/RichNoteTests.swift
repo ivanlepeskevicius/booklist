@@ -128,7 +128,7 @@ struct RichNoteTests {
     @Test("Formatting goes through sync/backup snapshots and restores")
     func syncRoundTrip() throws {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let source = ModelContext(try ModelContainer(for: Bookmark.self, Folder.self, Tag.self, configurations: config))
+        let source = ModelContext(try ModelContainer(for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self, configurations: config))
         let bookmark = Bookmark(title: "T", url: "https://example.com", note: note)
         bookmark.noteFormatted = RichNote.data(for: formatted)
         source.insert(bookmark)
@@ -141,7 +141,7 @@ struct RichNoteTests {
         decoder.dateDecodingStrategy = .iso8601
         let decoded = try decoder.decode(SyncService.SyncData.self, from: encoder.encode(snapshot))
 
-        let target = ModelContext(try ModelContainer(for: Bookmark.self, Folder.self, Tag.self,
+        let target = ModelContext(try ModelContainer(for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                                                      configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         try SyncService.restore(syncData: decoded, context: target)
         let restored = try #require(try target.fetch(FetchDescriptor<Bookmark>()).first)

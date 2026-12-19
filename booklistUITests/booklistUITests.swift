@@ -823,6 +823,7 @@ final class UserFlowUITests: XCTestCase {
         XCTAssertTrue(waitForText(in: window, containing: "That's all for today", timeout: 5),
                       "No end message after the last pick\n\(window.debugDescription)")
         // The sample library has nothing else old enough, so a new batch says so.
+        settle()   // the end message slides in; clicking mid-animation can miss the button
         window.buttons["Show More"].click()
         XCTAssertTrue(waitForText(in: window, containing: "You've seen everything for today", timeout: 5),
                       "Show More didn't report there's nothing left\n\(window.debugDescription)")
@@ -902,6 +903,48 @@ final class UserFlowUITests: XCTestCase {
         app.typeKey("a", modifierFlags: .command)
         app.typeKey(.delete, modifierFlags: [])
         XCTAssertTrue(waitForText(in: window, containing: "Figma", timeout: 5), "Clearing the search didn't bring everything back")
+    }
+
+    /// Search, Save as Smart Folder, then the smart folder keeps the search when reopened;
+    /// deleting it leaves the items alone.
+    @MainActor
+    func testSmartFolder() throws {
+        launch()
+        selectSidebar("All")
+        app.typeKey("f", modifierFlags: .command)
+        app.typeText("jazz")
+        XCTAssertTrue(waitForText(in: window, containing: "Miles Davis", timeout: 5))
+
+        let save = window.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Save as Smart Folder' OR title == 'Save as Smart Folder'")).firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "No Save as Smart Folder button\n\(window.debugDescription)")
+        save.click()
+        let alert = window.sheets.firstMatch.exists ? window.sheets.firstMatch : app.dialogs.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), app.debugDescription)
+        let field = alert.textFields.firstMatch
+        XCTAssertEqual(field.value as? String, "jazz", "The name should start from the search")
+        field.click()
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText("Jazz picks")
+        alert.buttons["Save"].click()
+
+        let sidebar = app.outlines.firstMatch
+        XCTAssertTrue(sidebar.staticTexts["Jazz picks"].waitForExistence(timeout: 5), "Smart folder not in the sidebar\n\(sidebar.debugDescription)")
+        XCTAssertTrue(waitUntil(timeout: 5) { !self.hasText(in: self.window, containing: "Figma") }, "Smart folder shows unrelated items")
+
+        // Away and back: everything in All, then only the saved search again.
+        selectSidebar("All")
+        XCTAssertTrue(waitForText(in: window, containing: "Figma", timeout: 5))
+        sidebar.staticTexts["Jazz picks"].click()
+        XCTAssertTrue(waitForText(in: window, containing: "Miles Davis", timeout: 5))
+        XCTAssertTrue(waitUntil(timeout: 5) { !self.hasText(in: self.window, containing: "Figma") }, "Reopening lost the search")
+
+        // Deleting it removes only the smart folder.
+        sidebar.staticTexts["Jazz picks"].rightClick()
+        contextMenuItem("Delete Smart Folder").click()
+        XCTAssertTrue(waitUntil(timeout: 5) { !sidebar.staticTexts["Jazz picks"].exists }, "Smart folder not deleted")
+        selectSidebar("All")
+        XCTAssertTrue(waitForText(in: window, containing: "Miles Davis", timeout: 5), "Deleting the smart folder touched its items")
     }
 
     @MainActor

@@ -154,6 +154,17 @@ enum LibraryRecovery {
             result.bookmarks += 1
             if relinked { result.imagesRelinked += 1 }
         }
+
+        // Smart folders: tags merged into a same-named existing tag get that tag's ID.
+        let existingSmartIDs = Set(try context.fetch(FetchDescriptor<SmartFolder>()).map(\.id))
+        for snap in data.smartFolders where !existingSmartIDs.contains(snap.id) {
+            var filter = snap.filter
+            filter.tagIDs = Set(filter.tagIDs.compactMap { tags[$0]?.id })
+            let smart = SmartFolder(name: snap.name, filter: filter, sortOrder: snap.sortOrder)
+            smart.id = snap.id
+            smart.createdAt = snap.createdAt
+            context.insert(smart)
+        }
         return result
     }
 

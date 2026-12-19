@@ -11,7 +11,7 @@ private typealias Tag = booklist.Tag
 struct LibraryRecoveryTests {
 
     private func makeContext() throws -> ModelContext {
-        let container = try ModelContainer(for: Bookmark.self, Folder.self, Tag.self,
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         // A new context retains its container; `mainContext` doesn't, so the container would be
         // freed when this function returns.

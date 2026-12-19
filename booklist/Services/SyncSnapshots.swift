@@ -12,11 +12,13 @@ struct SyncData: Codable {
     let folders:    [FolderSnap]
     let tags:       [TagSnap]
     let bookmarks:  [BookmarkSnap]
+    /// 1.8+. Missing in older sync files and backups.
+    var smartFolders: [SmartFolderSnap] = []
 
     static let currentVersion = 1
 
     private enum CodingKeys: String, CodingKey {
-        case version, exportedAt, folders, tags, bookmarks
+        case version, exportedAt, folders, tags, bookmarks, smartFolders
     }
 
     nonisolated func encode(to encoder: any Encoder) throws {
@@ -26,6 +28,7 @@ struct SyncData: Codable {
         try c.encode(folders,    forKey: .folders)
         try c.encode(tags,       forKey: .tags)
         try c.encode(bookmarks,  forKey: .bookmarks)
+        if !smartFolders.isEmpty { try c.encode(smartFolders, forKey: .smartFolders) }
     }
 }
 
@@ -37,6 +40,46 @@ extension SyncData {
         folders    = try c.decode([FolderSnap].self,   forKey: .folders)
         tags       = try c.decode([TagSnap].self,      forKey: .tags)
         bookmarks  = try c.decode([BookmarkSnap].self, forKey: .bookmarks)
+        smartFolders = try c.decodeIfPresent([SmartFolderSnap].self, forKey: .smartFolders) ?? []
+    }
+}
+
+/// A smart folder (1.8): its name and saved filter.
+struct SmartFolderSnap: Codable {
+    let id:        UUID
+    let name:      String
+    let sortOrder: Int
+    let createdAt: Date
+    let filter:    SmartFilter
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, sortOrder, createdAt, filter
+    }
+
+    nonisolated func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id,        forKey: .id)
+        try c.encode(name,      forKey: .name)
+        try c.encode(sortOrder, forKey: .sortOrder)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encode(filter,    forKey: .filter)
+    }
+
+    nonisolated init(id: UUID, name: String, sortOrder: Int, createdAt: Date, filter: SmartFilter) {
+        self.id = id
+        self.name = name
+        self.sortOrder = sortOrder
+        self.createdAt = createdAt
+        self.filter = filter
+    }
+
+    nonisolated init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id        = try c.decode(UUID.self,   forKey: .id)
+        name      = try c.decode(String.self, forKey: .name)
+        sortOrder = try c.decodeIfPresent(Int.self,  forKey: .sortOrder) ?? 0
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        filter    = try c.decodeIfPresent(SmartFilter.self, forKey: .filter) ?? SmartFilter()
     }
 }
 

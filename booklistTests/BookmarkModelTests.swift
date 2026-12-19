@@ -14,7 +14,7 @@ struct BookmarkModelTests {
     private func makeContext() throws -> ModelContext {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try ModelContainer(
-            for: Bookmark.self, Folder.self, Tag.self,
+            for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
             configurations: config
         )
         return ModelContext(container)
@@ -28,7 +28,7 @@ struct BookmarkModelTests {
         private func makeContext() throws -> ModelContext {
             let config = ModelConfiguration(isStoredInMemoryOnly: true)
             let container = try ModelContainer(
-                for: Bookmark.self, Folder.self, Tag.self,
+                for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                 configurations: config
             )
             return ModelContext(container)
@@ -125,7 +125,7 @@ struct BookmarkModelTests {
         private func makeContext() throws -> ModelContext {
             let config = ModelConfiguration(isStoredInMemoryOnly: true)
             let container = try ModelContainer(
-                for: Bookmark.self, Folder.self, Tag.self,
+                for: Bookmark.self, Folder.self, Tag.self, SmartFolder.self,
                 configurations: config
             )
             return ModelContext(container)
