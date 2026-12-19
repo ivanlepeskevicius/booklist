@@ -335,12 +335,9 @@ struct BookmarkCardView: View {
             Rectangle().fill(.quaternary)
             if let favURLStr = bookmark.faviconURL,
                let favURL = URL(string: favURLStr) {
-                AsyncImage(url: favURL) { image in
-                    image.resizable().scaledToFit()
-                } placeholder: {
+                FaviconImage(url: favURL, size: 28) {
                     placeholderIcon
                 }
-                .frame(width: 28, height: 28)
             } else {
                 placeholderIcon
             }
@@ -528,5 +525,30 @@ struct FilledImage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
             .clipped()
+    }
+}
+
+/// A site icon, loaded through `ImageStore.thumbnail`: cached for the session (and a dead link is
+/// remembered), so rows and cards scrolling back into view don't download and decode it again —
+/// `AsyncImage` did, for every list row on every scroll.
+struct FaviconImage<Placeholder: View>: View {
+    let url: URL
+    var size: CGFloat = 16
+    @ViewBuilder let placeholder: Placeholder
+    @State private var image: NSImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().scaledToFit()
+            } else {
+                placeholder
+            }
+        }
+        .frame(width: size, height: size)
+        .task(id: url) {
+            // Twice the point size, for Retina.
+            image = await ImageStore.thumbnail(for: url, maxPixelSize: Int(size * 2))
+        }
     }
 }

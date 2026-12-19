@@ -342,10 +342,29 @@ private struct SyncSettingsTab: View {
     @State private var syncError: String?   = nil
     @State private var syncSuccess          = false
 
+    /// Read once per visit (`.task`), not in the body: resolving the folder is a system call.
+    private var hasSyncFolder: Bool { !syncFolderName.isEmpty && syncFolderName != "Not configured" }
+
     var body: some View {
         Form {
             Section {
                 Toggle("Auto-sync on launch and quit", isOn: $syncEnabled)
+                    .onChange(of: syncEnabled) {
+                        // On without a folder would silently sync nothing: ask for one now, and
+                        // stay off if the user cancels.
+                        guard syncEnabled, !hasSyncFolder else { return }
+                        if SyncService.chooseSyncFolder() != nil {
+                            syncFolderName = SyncService.syncFolderDisplayName
+                        } else {
+                            syncEnabled = false
+                        }
+                    }
+                if syncEnabled && syncFolderName == "Not configured" {   // not before .task has read it
+                    Label("Sync is on, but no folder is chosen — nothing is being synced. Choose a folder below.",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .font(.callout)
+                }
             } footer: {
                 Text("When enabled, your data is saved when you quit and restored on launch. Point to a folder in your iCloud Drive or Dropbox to keep everything in sync across Macs.")
                     .foregroundStyle(.secondary)
@@ -358,9 +377,9 @@ private struct SyncSettingsTab: View {
                     Text(syncFolderName)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .foregroundStyle(syncFolderName == "Not configured" ? .secondary : .primary)
+                        .foregroundStyle(hasSyncFolder ? .primary : .secondary)
                     Spacer()
-                    Button(syncFolderName == "Not configured" ? "Choose…" : "Change…") {
+                    Button(hasSyncFolder ? "Change…" : "Choose…") {
                         if SyncService.chooseSyncFolder() != nil {
                             syncFolderName = SyncService.syncFolderDisplayName
                         }
@@ -385,7 +404,7 @@ private struct SyncSettingsTab: View {
                     }
                     Spacer()
                     Button("Sync Now") { syncNow() }
-                        .disabled(syncFolderName == "Not configured")
+                        .disabled(!hasSyncFolder)
                 }
 
                 if let error = syncError {

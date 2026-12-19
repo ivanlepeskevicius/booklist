@@ -124,12 +124,9 @@ struct ReaderView: View {
 
             HStack(spacing: 6) {
                 if let favStr = bookmark.faviconURL, let favURL = URL(string: favStr) {
-                    AsyncImage(url: favURL) { image in
-                        image.resizable().scaledToFit()
-                    } placeholder: {
+                    FaviconImage(url: favURL, size: 14) {
                         Image(systemName: "globe").foregroundStyle(.tertiary)
                     }
-                    .frame(width: 14, height: 14)
                 }
                 Text(bookmark.title)
                     .font(.subheadline)

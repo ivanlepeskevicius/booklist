@@ -601,12 +601,9 @@ struct BookmarkListRow: View, Equatable {
     @ViewBuilder
     private var favicon: some View {
         if let urlStr = row.faviconURL, let url = URL(string: urlStr) {
-            AsyncImage(url: url) { image in
-                image.resizable().scaledToFit()
-            } placeholder: {
+            FaviconImage(url: url, size: 16) {
                 Image(systemName: "globe").foregroundStyle(.secondary)
             }
-            .frame(width: 16, height: 16)
         } else {
             Image(systemName: "link")
                 .font(.caption)

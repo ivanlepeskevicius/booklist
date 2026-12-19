@@ -24,7 +24,13 @@ struct CaptureView: View {
     // ── Fetch state ──────────────────────────────────────────────
     @State private var isFetching  = false
     @State private var fetchError: String?
-    @State private var hasFetched  = false
+    /// What the last fetch filled in. A field still holding it (or empty) gets the next fetch's
+    /// value; one the user has typed into is left alone — the form is usable while a page loads.
+    @State private var fetchedTitle = ""
+    @State private var fetchedPrice = ""
+    /// Worked out when the URL changes, not on every redraw (every keystroke in the note field
+    /// compared the URL with the whole library).
+    @State private var duplicateBookmark: Bookmark?
 
     // ── Selection state ──────────────────────────────────────────
     @State private var selectedFolderID: UUID?
@@ -85,8 +91,8 @@ struct CaptureView: View {
         return s
     }
 
-    /// Non-nil when the current URL already exists in the library.
-    private var duplicateBookmark: Bookmark? {
+    /// The saved item with the current URL, if any.
+    private func findDuplicate() -> Bookmark? {
         guard !effectiveURL.isEmpty else { return nil }
         let target = normalisedURL(effectiveURL)
         return allBookmarks.first { normalisedURL($0.url) == target }
@@ -124,16 +130,16 @@ struct CaptureView: View {
                         if let error = fetchError {
                             errorBanner(error)
                         }
-                        if hasFetched {
-                            titleField
-                            if let desc = pageDescription, !desc.isEmpty {
-                                pageDescriptionView(desc)
-                            }
-                            wishlistSection
-                            noteField
-                            tagsSection
-                            thumbnailSection
+                        // Everything is shown at once: the note, tags and folder can be filled in
+                        // while the page loads (slow shops took up to 20 s before the form appeared).
+                        titleField
+                        if let desc = pageDescription, !desc.isEmpty {
+                            pageDescriptionView(desc)
                         }
+                        wishlistSection
+                        noteField
+                        tagsSection
+                        thumbnailSection
                     }
                 }
                 .padding(20)
@@ -165,7 +171,7 @@ struct CaptureView: View {
                 return
             }
             urlString = initialURL
-            if !initialTitle.isEmpty { title = initialTitle }
+            if !initialTitle.isEmpty { title = initialTitle; fetchedTitle = initialTitle }
             // Yield one cycle so the URL field renders before the spinner appears.
             try? await Task.sleep(for: .milliseconds(50))
             await fetchMetadata(for: effectiveURL)
@@ -207,7 +213,8 @@ struct CaptureView: View {
                     .focused($focused, equals: .url)
                     .textContentType(.URL)
                     .onSubmit { triggerFetch(for: effectiveURL) }
-                    .onChange(of: urlString) { _, _ in
+                    .onChange(of: urlString, initial: true) { _, _ in
+                        duplicateBookmark = findDuplicate()
                         // Require at least a partial domain (contains a dot) before fetching
                         let url = effectiveURL
                         guard url.contains("."), urlString.count >= 4 else { return }
@@ -288,7 +295,7 @@ struct CaptureView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            TextField("Page title", text: $title)
+            TextField(isFetching ? "Loading the page title…" : "Page title", text: $title)
                 .textFieldStyle(.plain)
                 .focused($focused, equals: .title)
                 .padding(10)
@@ -465,7 +472,6 @@ struct CaptureView: View {
     // MARK: - Fetch logic
 
     private func scheduleFetch(for url: String) {
-        hasFetched = false
         fetchError = nil
         fetchTask?.cancel()
         screenshotTask?.cancel()
@@ -501,15 +507,19 @@ struct CaptureView: View {
         do {
             let meta = try await MetadataFetcher.fetch(urlString: urlString)
             if meta.isProductPage && !wishlistChosenByUser { isWishlistItem = true }
-            title            = meta.title
+            if title.isEmpty || title == fetchedTitle {
+                title = meta.title
+                fetchedTitle = meta.title
+            }
             pageDescription  = meta.description
             faviconURL       = meta.faviconURL
             candidateImages  = meta.imageURLs
             selectedImageURL = meta.imageURLs.first
             // Pre-fill price if the page has structured pricing data. Only the amount is kept —
             // the field already shows the preferred currency symbol in front of it.
-            if let extractedPrice = meta.price, !extractedPrice.isEmpty {
+            if let extractedPrice = meta.price, !extractedPrice.isEmpty, price.isEmpty || price == fetchedPrice {
                 price = PriceFormatter.amount(in: extractedPrice) ?? extractedPrice
+                fetchedPrice = price
             }
             // Synthesize a post card image for Reddit (text posts have no remote thumbnail)
             if let subreddit = meta.redditSubreddit {
@@ -520,7 +530,6 @@ struct CaptureView: View {
                     author: meta.redditAuthor ?? ""
                 )
             }
-            hasFetched = true
             // If no images were found by any means, take a screenshot as fallback
             if candidateImages.isEmpty {
                 screenshotTask = Task {
@@ -533,8 +542,6 @@ struct CaptureView: View {
             }
         } catch {
             fetchError = error.localizedDescription
-            // Still let the user save manually
-            hasFetched = true
         }
 
         isFetching = false
@@ -581,14 +588,17 @@ struct CaptureView: View {
         )
         bookmark.noteFormatted = RichNote.data(for: note)
         modelContext.insert(bookmark)
+        // Saved now rather than at the next autosave, so a crash right after can't lose it.
+        try? modelContext.save()
 
         // Download the selected remote image to local storage so it survives app relaunches
         if let remote = imageToDownload,
            let remoteURL = URL(string: remote),
            remoteURL.scheme == "https" || remoteURL.scheme == "http" {
             Task {
-                if let localURL = try? await ImageStore.download(from: remoteURL) {
+                if let localURL = try? await ImageStore.download(from: remoteURL), bookmark.isAlive {
                     bookmark.selectedImageURL = localURL
+                    try? modelContext.save()
                 }
             }
         }

@@ -306,6 +306,26 @@ final class UserFlowUITests: XCTestCase {
         XCTAssertTrue(waitForText(in: window, containing: "Avatar", timeout: 10), "Saved page isn't in the Inbox")
     }
 
+    /// The whole form is there while the page loads, and what the user types wins over the fetch.
+    @MainActor
+    func testCaptureTitleTypedWhileLoading() throws {
+        launch()
+        let sheet = openCapture()
+        paste("https://en.wikipedia.org/wiki/Avatar:_The_Last_Airbender", into: sheet.textFields["Paste a link…"])
+        let titleField = sheet.textFields.matching(NSPredicate(format: "placeholderValue BEGINSWITH 'Loading' OR placeholderValue == 'Page title'")).firstMatch
+        XCTAssertTrue(titleField.waitForExistence(timeout: 2), "The title field waits for the page\n\(sheet.debugDescription)")
+        titleField.click()
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText("Bending show")
+        // Loading is over when the title's placeholder stops saying so.
+        XCTAssertTrue(waitUntil(timeout: 25) { titleField.placeholderValue == "Page title" }, "The page didn't finish loading")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertEqual(titleField.value as? String, "Bending show", "The fetch replaced the typed title")
+        app.typeKey(.return, modifierFlags: .command)
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(waitForText(in: window, containing: "Bending show", timeout: 10), "Saved with the wrong title")
+    }
+
     @MainActor
     func testCaptureAShopLink() throws {
         launch()
