@@ -15,7 +15,6 @@ struct MasonryView: View {
     let onManage: (Bookmark) -> Void
     let onRead: (Bookmark) -> Void
     @Binding var selectedIDs: Set<UUID>
-    var showsUnfiledDot: Bool = false
     /// The folder being viewed — cards show it as an icon in their folder line.
     var viewedFolderID: UUID? = nil
 
@@ -192,7 +191,7 @@ struct MasonryView: View {
         let inputs = CardInputs(
             bookmark: ObjectIdentifier(bookmark), isSelected: isSelected,
             selectedIDs: isSelected ? selectedIDs : [], shareTargets: shareTargets.map(ObjectIdentifier.init),
-            showsUnfiledDot: showsUnfiledDot, viewedFolderID: viewedFolderID,
+            viewedFolderID: viewedFolderID,
             library: Self.address(of: bookmarks), folders: Self.address(of: allFolders), tags: Self.address(of: allTags),
             height: item.frame.height
         )
@@ -212,7 +211,6 @@ struct MasonryView: View {
                 isFocused = true   // so arrow keys work right after a click
             },
             shareBookmarks: shareTargets,
-            showsUnfiledDot: showsUnfiledDot,
             viewedFolderID: viewedFolderID,
             folders: allFolders,
             tags: allTags,
@@ -463,7 +461,6 @@ struct CardInputs: Equatable {
     var isSelected: Bool
     var selectedIDs: Set<UUID>
     var shareTargets: [ObjectIdentifier]
-    var showsUnfiledDot: Bool
     var viewedFolderID: UUID?
     /// The card list and the folder/tag lists, by array identity: a new list (any library change)
     /// redraws every card, so no card keeps closures or menus built from an older list.

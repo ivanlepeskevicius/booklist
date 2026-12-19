@@ -782,7 +782,6 @@ struct ContentAreaView: View {
                     onManage: { managingBookmark = $0 },
                     onRead:   { readerBookmark   = $0 },
                     selectedIDs: $selectedBookmarkIDs,
-                    showsUnfiledDot: selection == .all,
                     viewedFolderID: { if case .folder(let id) = selection { id } else { nil } }()
                 )
             case .list:

@@ -27,8 +27,6 @@ struct BookmarkCardView: View {
     /// The bookmarks to export when "Share" is chosen from the context menu.
     /// If this card is part of a selection, callers pass all selected bookmarks.
     var shareBookmarks: [Bookmark] = []
-    /// Show the "not in a folder" dot. Only useful where filed and unfiled items are mixed (the All view).
-    var showsUnfiledDot: Bool = false
     /// The folder being viewed, if any: its part of the folder line is shown as its icon.
     var viewedFolderID: UUID? = nil
     /// Offered in the context menu's "Move to Folder" / "Tags" submenus.
@@ -52,7 +50,6 @@ struct BookmarkCardView: View {
     @AppStorage("cardFontName")       private var cardFontName       = ""
     @AppStorage("cardTitleSize")      private var cardTitleSize      = 12.0
     @AppStorage("cardNoteSize")       private var cardNoteSize       = 14.0
-    @AppStorage("staleDaysThreshold") private var staleDaysThreshold = 90
 
     private var fontDesign: Font.Design {
         switch cardFontDesign {
@@ -68,14 +65,6 @@ struct BookmarkCardView: View {
             return .custom(cardFontName, size: size)
         }
         return .system(size: size, design: fontDesign)
-    }
-
-    /// True when a categorised item hasn't been opened within the user-configured threshold.
-    private var isStale: Bool {
-        guard bookmark.collection != nil else { return false }
-        let threshold = Double(staleDaysThreshold) * 86_400
-        let reference = bookmark.lastOpenedDate ?? bookmark.dateAdded
-        return Date().timeIntervalSince(reference) > threshold
     }
 
     // Drag payload: all selected IDs when dragging a selected card, just this one otherwise.
@@ -129,7 +118,7 @@ struct BookmarkCardView: View {
                     }
                 }
                 // Bottom-leading is the one free corner: cart badge is top-left, price bottom-right,
-                // status dot top-right, hover actions top-centre.
+                // hover actions top-centre.
                 .overlay(alignment: .bottomLeading) {
                     if showsSelectionCheck { selectionCheck }
                 }
@@ -156,18 +145,6 @@ struct BookmarkCardView: View {
             radius: isHovered ? 10 : 4,
             y: isHovered ? 4 : 2
         )
-        // Status dot — mutually exclusive states share the same corner position:
-        //   Accent = uncategorised (needs to be filed) — only when showsUnfiledDot
-        //   Yellow = categorised but not opened in staleDaysThreshold days
-        .overlay(alignment: .topTrailing) {
-            if bookmark.collection == nil {
-                if showsUnfiledDot {
-                    statusDot(.accentColor, help: "Not in a folder yet")
-                }
-            } else if isStale {
-                statusDot(.yellow, help: "Not opened in over \(staleDaysThreshold) days")
-            }
-        }
         .overlay(alignment: .top) {
             if isHovered { hoverOverlay }
         }
@@ -212,8 +189,8 @@ struct BookmarkCardView: View {
             .background(color, in: Circle())
     }
 
-    /// Top-left of the image (free on links: the cart/heart badges are wishlist-only). A label, not
-    /// a dot, so it can't be mistaken for the top-right status dots. Clicking it marks the link read.
+    /// Top-left of the image (free on links: the cart/heart badges are wishlist-only).
+    /// Clicking it marks the link read.
     private var unreadBadge: some View {
         Button {
             BookmarkBulkActions.setUnread([bookmark], to: false)
@@ -231,15 +208,6 @@ struct BookmarkCardView: View {
         .buttonStyle(.plain)
         .help("Click to mark as read")
         .accessibilityLabel("Unread. Mark as read")
-    }
-
-    private func statusDot(_ color: Color, help: String) -> some View {
-        Circle()
-            .fill(color)
-            .frame(width: 9, height: 9)
-            .overlay { Circle().stroke(.background, lineWidth: 2) }
-            .padding(6)
-            .help(help)
     }
 
     // MARK: - Context menu

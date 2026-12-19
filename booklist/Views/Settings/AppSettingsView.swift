@@ -119,7 +119,6 @@ private struct DisplaySettingsTab: View {
     @AppStorage("cardTitleSize")      private var cardTitleSize      = 12.0
     @AppStorage("cardNoteSize")       private var cardNoteSize       = 14.0
     @AppStorage("cardSizeScale")      private var cardSizeScale      = 1.0
-    @AppStorage("staleDaysThreshold") private var staleDaysThreshold = 90
     @AppStorage("celebrateInboxZero") private var celebrateInboxZero = true
     @AppStorage("readerDefaultWeb")   private var readerDefaultWeb   = true
     @AppStorage("listShowSource")     private var listShowSource     = true
@@ -194,17 +193,6 @@ private struct DisplaySettingsTab: View {
                             .monospacedDigit()
                             .foregroundStyle(.tertiary)
                             .frame(width: 36, alignment: .trailing)
-                    }
-                }
-
-                LabeledContent("Mark stale after") {
-                    HStack(spacing: 8) {
-                        Stepper("", value: $staleDaysThreshold, in: 7...365, step: 7)
-                            .labelsHidden()
-                        Text("\(staleDaysThreshold) days")
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .frame(width: 58, alignment: .leading)
                     }
                 }
 
