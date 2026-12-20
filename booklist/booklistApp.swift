@@ -105,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
                 let showInDock = UserDefaults.standard.bool(forKey: "showInDock")
                 guard !showInDock else { return }
-                NSApp.setActivationPolicy(.regular)
+                Self.becomeRegularApp()
             }
         }
 
@@ -157,7 +157,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard let window = mainWindow else { return false }
         let showInDock = UserDefaults.standard.bool(forKey: "showInDock")
-        if !showInDock { NSApp.setActivationPolicy(.regular) }
+        if !showInDock { Self.becomeRegularApp() }
         // Defer past the current run-loop turn so setActivationPolicy completes first.
         DispatchQueue.main.async {
             window.makeKeyAndOrderFront(nil)
@@ -170,8 +170,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// comes to the front (accessory apps' windows can open behind other apps).
     @MainActor
     func prepareToShowWindow() {
-        if !UserDefaults.standard.bool(forKey: "showInDock") { NSApp.setActivationPolicy(.regular) }
+        if !UserDefaults.standard.bool(forKey: "showInDock") { Self.becomeRegularApp() }
         NSApp.activate()
+    }
+
+    /// Menu-bar mode → a regular app (Dock icon, menu bar, ⌘Tab) while a window is open.
+    /// Only when the policy really changes: this runs every time any window (sheet, popover)
+    /// becomes key, and re-applying it isn't needed. macOS doesn't hand the menu bar to an app
+    /// that turns regular while it's already active: the menus show booklist's name but don't
+    /// open until the app is deactivated and activated again (Ivan, 1.9: "I cannot open the app
+    /// menu"). So in that case, hand activation to the Dock and take it straight back.
+    @MainActor
+    static func becomeRegularApp() {
+        guard NSApp.activationPolicy() != .regular else { return }
+        let wasActive = NSApp.isActive
+        NSApp.setActivationPolicy(.regular)
+        guard wasActive,
+              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
+        else { return }
+        NSApp.yieldActivation(to: dock)
+        dock.activate()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { NSApp.activate() }
     }
 
     /// SwiftUI names the Settings window "com_apple_SwiftUI_Settings_window".

@@ -1021,23 +1021,27 @@ final class UserFlowUITests: XCTestCase {
         launch()
         let sidebar = app.outlines.firstMatch
         XCTAssertTrue(sidebar.staticTexts["Main menu"].waitForExistence(timeout: 5), "No Main menu header\n\(sidebar.debugDescription)")
-        XCTAssertEqual(mainMenuOrder(), defaultOrder)
+        // The tests share the real app's settings: start from whatever order is saved (the user
+        // may have their own) and put exactly that back at the end.
+        let original = mainMenuOrder()
+        XCTAssertEqual(Set(original), Set(defaultOrder), "Main menu items missing: \(original)")
+        let (first, second) = (original[0], original[1])
 
-        // Organize: Favorites moves up above Inbox.
+        // Organize: the second item moves up above the first.
         window.buttons["Organize"].click()
-        let favoritesUp = control("Move Favorites up")
-        XCTAssertTrue(favoritesUp.waitForExistence(timeout: 5), "No Main menu controls in Organize\n\(sidebar.debugDescription)")
-        XCTAssertFalse(control("Move Inbox up").isEnabled, "The first row can't move further up")
-        favoritesUp.click()
-        XCTAssertTrue(waitUntil(timeout: 3) { mainMenuOrder().prefix(2) == ["Favorites", "Inbox"] },
-                      "Favorites didn't move up: \(mainMenuOrder())")
+        let secondUp = control("Move \(second) up")
+        XCTAssertTrue(secondUp.waitForExistence(timeout: 5), "No Main menu controls in Organize\n\(sidebar.debugDescription)")
+        XCTAssertFalse(control("Move \(first) up").isEnabled, "The first row can't move further up")
+        secondUp.click()
+        XCTAssertTrue(waitUntil(timeout: 3) { mainMenuOrder().prefix(2) == [second, first] },
+                      "\(second) didn't move up: \(mainMenuOrder())")
         window.buttons["Done"].click()
         XCTAssertTrue(waitUntil(timeout: 3) { !control("Move Inbox up").exists }, "Organize controls stayed after Done")
 
         // Kept after a relaunch.
         app.terminate()
         launch()
-        XCTAssertEqual(Array(mainMenuOrder().prefix(2)), ["Favorites", "Inbox"], "The new order wasn't kept after relaunching")
+        XCTAssertEqual(Array(mainMenuOrder().prefix(2)), [second, first], "The new order wasn't kept after relaunching")
 
         // Collapse and expand with the header's disclosure button.
         let header = sidebar.staticTexts["Main menu"]
@@ -1050,12 +1054,12 @@ final class UserFlowUITests: XCTestCase {
         toggle.click()
         XCTAssertTrue(waitUntil(timeout: 3) { mainMenuOrder().count == defaultOrder.count }, "Main menu didn't expand")
 
-        // Put the default order back.
+        // Put the original order back.
         window.buttons["Organize"].click()
-        XCTAssertTrue(control("Move Inbox up").waitForExistence(timeout: 5))
-        control("Move Inbox up").click()
+        XCTAssertTrue(control("Move \(first) up").waitForExistence(timeout: 5))
+        control("Move \(first) up").click()
         window.buttons["Done"].click()
-        XCTAssertTrue(waitUntil(timeout: 3) { mainMenuOrder() == defaultOrder }, "Order not restored: \(mainMenuOrder())")
+        XCTAssertTrue(waitUntil(timeout: 3) { mainMenuOrder() == original }, "Order not restored: \(mainMenuOrder())")
     }
 
     /// Watching a price puts the item in Favorites, where the Watched chip filters to watched items;
