@@ -110,14 +110,8 @@ struct FolderFormView: View {
                 RoundedRectangle(cornerRadius: 14)
                     .fill(Color(hex: colorHex).opacity(0.15))
                     .frame(width: 64, height: 64)
-                if icon.isEmpty || isSFSymbolName(icon) {
-                    Image(systemName: icon.isEmpty ? "folder" : icon)
-                        .font(.system(size: 28))
-                        .foregroundStyle(Color(hex: colorHex))
-                } else {
-                    Text(icon)
-                        .font(.system(size: 28))
-                }
+                FolderIconImage(icon: icon, color: Color(hex: colorHex))
+                    .font(.system(size: 28))
             }
             Spacer()
         }

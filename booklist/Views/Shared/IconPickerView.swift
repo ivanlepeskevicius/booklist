@@ -3,8 +3,50 @@ import SwiftUI
 // MARK: - Helper (module-internal so FolderRowView / FolderFormView can use it)
 
 /// Returns true when `s` is an SF Symbol name (all-ASCII), false for emoji or other Unicode.
+/// Check `FolderIcon.tablerName` first: Tabler icons are ASCII too.
 func isSFSymbolName(_ s: String) -> Bool {
     !s.isEmpty && s.unicodeScalars.allSatisfy(\.isASCII)
+}
+
+/// How a folder's icon is stored in `Folder.icon`: a Tabler symbol as "tabler:<name>" (the picker's
+/// symbols since 1.9 (4), drawn from Assets.xcassets/Tabler), an SF Symbol name (folders made
+/// before that keep theirs), or an emoji.
+enum FolderIcon {
+    static let tablerPrefix = "tabler:"
+
+    static func tabler(_ name: String) -> String { tablerPrefix + name }
+
+    /// "shirt" for "tabler:shirt"; nil for SF Symbols and emoji.
+    static func tablerName(_ icon: String) -> String? {
+        icon.hasPrefix(tablerPrefix) ? String(icon.dropFirst(tablerPrefix.count)) : nil
+    }
+
+    /// The bundled image for a Tabler icon, or nil if this version doesn't have it
+    /// (chosen with a newer version on another Mac, then synced).
+    static func tablerImage(_ name: String) -> Image? {
+        NSImage(named: "Tabler/\(name)") == nil ? nil : Image("Tabler/\(name)")
+    }
+}
+
+/// A folder's icon, whichever kind it is, in `color` (emoji keep their own colours).
+/// Unknown symbols fall back to a plain folder rather than drawing nothing.
+struct FolderIconImage: View {
+    let icon: String
+    var color: Color = .primary
+
+    var body: some View {
+        if let name = FolderIcon.tablerName(icon) {
+            (FolderIcon.tablerImage(name) ?? Image(systemName: "folder"))
+                .foregroundStyle(color)
+        } else if icon.isEmpty || isSFSymbolName(icon) {
+            // A symbol from a newer macOS (chosen on another Mac, then synced) would draw nothing.
+            Image(systemName: icon.isEmpty || NSImage(systemSymbolName: icon, accessibilityDescription: nil) == nil
+                  ? "folder" : icon)
+                .foregroundStyle(color)
+        } else {
+            Text(icon)
+        }
+    }
 }
 
 // MARK: - IconPickerView
@@ -38,7 +80,7 @@ struct IconPickerView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(selectedIcon.isEmpty ? "folder" : selectedIcon)
+                Text(selectedIcon.isEmpty ? "folder" : (FolderIcon.tablerName(selectedIcon) ?? selectedIcon))
                     .font(.callout)
                 Text("Tap the icon to change")
                     .font(.caption)
@@ -47,29 +89,21 @@ struct IconPickerView: View {
         }
     }
 
-    /// Folder-friendly picks shown first, above the full catalogue.
+    /// Folder-friendly picks shown first, above the full catalogue (Tabler names).
     static let suggestedSymbols = [
-        "folder", "folder.fill", "tray", "archivebox", "document", "bookmark", "star", "heart",
-        "tag", "flag", "pin", "house", "briefcase", "cart", "bag", "gift",
-        "book", "graduationcap", "lightbulb", "sparkles", "globe", "airplane", "fork.knife", "cup.and.saucer",
-        "music.note", "photo", "film", "gamecontroller", "paintpalette", "hammer", "leaf", "pawprint",
+        "folder", "archive", "file", "bookmark", "star", "heart", "tag", "flag",
+        "pin", "home", "briefcase", "shopping-cart", "shopping-bag", "gift", "book", "school",
+        "bulb", "sparkles", "world", "plane", "tools-kitchen-2", "coffee", "music", "photo",
+        "movie", "device-gamepad-2", "palette", "hammer", "leaf", "paw", "shirt", "sofa",
     ]
 }
 
 // MARK: - Shared icon rendering helper
 
-/// Renders `icon` as an SF Symbol or as a Text emoji depending on its content.
-@ViewBuilder
+/// Renders a folder icon (Tabler, SF Symbol or emoji) at `size`.
 func iconView(_ icon: String, size: CGFloat, color: Color = .primary) -> some View {
-    if isSFSymbolName(icon) {
-        // A symbol from a newer macOS (chosen on another Mac, then synced) would draw nothing.
-        Image(systemName: NSImage(systemSymbolName: icon, accessibilityDescription: nil) == nil ? "folder" : icon)
-            .font(.system(size: size))
-            .foregroundStyle(color)
-    } else {
-        Text(icon)
-            .font(.system(size: size))
-    }
+    FolderIconImage(icon: icon, color: color)
+        .font(.system(size: size))
 }
 
 // MARK: - Picker mode
@@ -114,8 +148,8 @@ private struct IconGridPopover: View {
     }
 
     /// One category at a time (or search results), never the whole catalogue in one scroll.
-    /// macOS caches every SF Symbol it has drawn (~85 KB each) for the rest of the session and
-    /// offers no way to purge it — scrolling all ~7,000 symbols cost ~500 MB. Showing a single
+    /// macOS caches every symbol image it has drawn for the rest of the session and offers no
+    /// way to purge it — scrolling all ~7,000 SF Symbols once cost ~500 MB. Showing a single
     /// category keeps a typical visit to a few dozen MB.
     private var symbolSections: [(title: String, items: [String])] {
         if !search.isEmpty {
@@ -230,8 +264,7 @@ private struct IconGridPopover: View {
 
     // MARK: - Symbol grid
 
-    /// One LazyVGrid with pinned section headers, so only visible cells of the ~7,000
-    /// symbols are ever built.
+    /// One LazyVGrid with pinned section headers, so only visible cells are ever built.
     private func symbolsGrid(_ sections: [(title: String, items: [String])]) -> some View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: 6, pinnedViews: [.sectionHeaders]) {
@@ -251,10 +284,9 @@ private struct IconGridPopover: View {
     }
 
     private func symbolCell(_ symbol: String) -> some View {
-        // Folders saved with a renamed symbol ("doc") still highlight its current name ("document").
-        let isSelected = catalog.canonicalSymbol(selectedIcon) == symbol
+        let isSelected = FolderIcon.tablerName(selectedIcon) == symbol
         return Button {
-            selectedIcon = symbol
+            selectedIcon = FolderIcon.tabler(symbol)
             search = ""
             onSelect()
         } label: {
@@ -263,7 +295,7 @@ private struct IconGridPopover: View {
                     .fill(isSelected ? Color.accentColor.opacity(0.15) : Color.clear)
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
-                Image(systemName: symbol)
+                Image("Tabler/\(symbol)")
                     .font(.system(size: 18))
                     .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
             }

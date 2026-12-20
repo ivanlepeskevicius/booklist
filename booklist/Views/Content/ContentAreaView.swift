@@ -44,6 +44,8 @@ struct ContentAreaView: View {
     @State private var unreadOnly = false
     /// The "Price dropped" chip: only wishlist items whose price watch found a drop.
     @State private var priceDropsOnly = false
+    /// The "Watched" chip (Favorites only): just the items on the price watchlist.
+    @State private var watchedOnly = false
     /// The Filter menu: wishlist items under a price, not opened lately, one website.
     @State private var priceUnder: Decimal?
     @State private var notOpened: SmartFilter.NotOpened?
@@ -88,8 +90,25 @@ struct ContentAreaView: View {
         }
     }
 
+    /// The same icon the sidebar shows for the current view, in the same colour.
+    @ViewBuilder
+    private var titleIcon: some View {
+        switch selection {
+        case .folder(let id):
+            if let folder = allFolders.first(where: { $0.id == id }) {
+                FolderIconImage(icon: folder.icon, color: Color(hex: folder.color))
+            }
+        case .smartFolder:
+            Image(systemName: "folder.badge.gearshape").foregroundStyle(.tint)
+        default:
+            if let item = MainMenuItem.allCases.first(where: { $0.selection == selection }) {
+                Image(systemName: item.systemImage).foregroundStyle(.tint)
+            }
+        }
+    }
+
     private var isFiltering: Bool {
-        !searchText.isEmpty || !selectedTagIDs.isEmpty || favoritesOnly || unreadOnly || priceDropsOnly
+        !searchText.isEmpty || !selectedTagIDs.isEmpty || favoritesOnly || unreadOnly || priceDropsOnly || watchedOnly
             || priceUnder != nil || notOpened != nil || siteFilter != nil
     }
 
@@ -111,7 +130,7 @@ struct ContentAreaView: View {
     private var currentFilter: SmartFilter {
         SmartFilter(scope: SmartFilter.Scope(scopeSelection) ?? .all, search: appliedSearch,
                     tagIDs: selectedTagIDs, favoritesOnly: favoritesOnly, unreadOnly: unreadOnly,
-                    priceDropsOnly: priceDropsOnly, priceUnder: priceUnder, notOpened: notOpened,
+                    priceDropsOnly: priceDropsOnly, watchedOnly: watchedOnly, priceUnder: priceUnder, notOpened: notOpened,
                     host: siteFilter)
     }
 
@@ -249,6 +268,7 @@ struct ContentAreaView: View {
         favoritesOnly = filter.favoritesOnly
         unreadOnly = filter.unreadOnly
         priceDropsOnly = filter.priceDropsOnly
+        watchedOnly = filter.watchedOnly
         priceUnder = filter.priceUnder
         notOpened = filter.notOpened
         siteFilter = filter.host
@@ -280,6 +300,8 @@ struct ContentAreaView: View {
         var hasUnread = false
         /// Whether the current view has any price drops — decides the Price dropped chip.
         var hasPriceDrops = false
+        /// Whether the view has items on the price watchlist — decides the Watched chip.
+        var hasWatched = false
         /// Whether the view has wishlist items with a price — offers Filter › Price Under.
         var hasPrices = false
         /// The view's websites, most items first — Filter › Website.
@@ -304,6 +326,7 @@ struct ContentAreaView: View {
             displayMemo.hasFavorites = scoped.contains(where: \.isFavorite)
             displayMemo.hasUnread = scoped.contains(where: \.isUnread)
             displayMemo.hasPriceDrops = scoped.contains(where: \.hasPriceDrop)
+            displayMemo.hasWatched = scoped.contains(where: \.isPriceWatched)
             displayMemo.hasPrices = scoped.contains { $0.itemType == .wishlistItem && $0.price != nil }
             let siteCounts = Dictionary(scoped.compactMap { SmartFilter.host(of: $0.url) }.map { ($0, 1) }, uniquingKeysWith: +)
             displayMemo.sites = siteCounts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
@@ -339,6 +362,7 @@ struct ContentAreaView: View {
         let showsFavoritesChip = scopeSelection != .favorites && (hasFavorites || favoritesOnly)
         let showsUnreadChip = hasUnread || unreadOnly
         let showsPriceDropChip = hasPriceDrops || priceDropsOnly
+        let showsWatchedChip = scopeSelection == .favorites && (displayMemo.hasWatched || watchedOnly)
         let inboxCount = selection == .inbox ? displayMemo.scopedCount : nil
         // The Wishlist view is the wishlist's inbox (unfiled items). Counted apart from the Inbox
         // so switching between the two never looks like one was emptied.
@@ -359,6 +383,7 @@ struct ContentAreaView: View {
                                      favoritesOnly: showsFavoritesChip ? $favoritesOnly : nil,
                                      unreadOnly: showsUnreadChip ? $unreadOnly : nil,
                                      priceDropsOnly: showsPriceDropChip ? $priceDropsOnly : nil,
+                                     watchedOnly: showsWatchedChip ? $watchedOnly : nil,
                                      priceUnder: displayMemo.hasPrices || priceUnder != nil ? $priceUnder : nil,
                                      notOpened: $notOpened,
                                      site: $siteFilter,
@@ -435,6 +460,13 @@ struct ContentAreaView: View {
         })
         .navigationSubtitle(selection == .trash ? trashSubtitle : "")
         .toolbar {
+            // The view's sidebar icon just before its title (macOS puts .navigation items ahead of it).
+            ToolbarItem(placement: .navigation) {
+                titleIcon
+                    .font(.title3)
+                    .accessibilityHidden(true)
+            }
+            .sharedBackgroundVisibility(.hidden)   // an icon, not a button: no glass capsule
             ToolbarItemGroup(placement: .primaryAction) {
                 Picker("View", selection: $viewMode) {
                     ForEach(ViewMode.allCases, id: \.self) { mode in
@@ -556,6 +588,7 @@ struct ContentAreaView: View {
             favoritesOnly = false
             unreadOnly = false
             priceDropsOnly = false
+            watchedOnly = false
             priceUnder = nil
             notOpened = nil
             siteFilter = nil
@@ -819,6 +852,7 @@ struct ContentAreaView: View {
                     favoritesOnly = false
                     unreadOnly = false
                     priceDropsOnly = false
+                    watchedOnly = false
                     priceUnder = nil
                     notOpened = nil
                     siteFilter = nil

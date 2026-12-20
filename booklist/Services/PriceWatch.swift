@@ -14,7 +14,7 @@ nonisolated enum PriceWatch {
     static let thresholdKey = "priceWatchThreshold"
     static let defaultThreshold = 5
     /// Most items watched at once: keeps the requests few and the feature calm.
-    static let limit = 20
+    static let limit = 50
     static let thresholdChoices = [0, 5, 10, 20]
 
     static let checkEvery: TimeInterval = 5 * 86_400
@@ -123,14 +123,37 @@ extension PriceWatch {
         if watched {
             guard canWatch(bookmark), watchedCount(context: context) < limit else { return false }
             bookmark.priceWatchedDate = now
+            // Something worth watching is something you want: it joins Favorites (and stays there
+            // if the watch is stopped later).
+            bookmark.isFavorite = true
             // Checked soon after it's chosen, not 5 days after some old check.
             bookmark.priceCheckedDate = nil
         } else {
-            // A drop already found stays visible until the item is opened.
-            bookmark.priceWatchedDate = nil
-            bookmark.priceDropPending = nil
+            stopWatching(bookmark)
         }
         return true
+    }
+
+    /// Off the watchlist. Also used when an item is archived or trashed: letting it go ends the
+    /// watch, and bringing it back doesn't restart it. A drop already found stays visible until opened.
+    static func stopWatching(_ bookmark: Bookmark) {
+        bookmark.priceWatchedDate = nil
+        bookmark.priceDropPending = nil
+    }
+
+    /// Brings libraries from before these rules in line, once per launch (cheap: a fetch of the
+    /// watched items only): watched items are favorites; archived or trashed ones aren't watched.
+    static func applyRules(context: ModelContext) {
+        let watched = (try? context.fetch(FetchDescriptor<Bookmark>(predicate: #Predicate { $0.priceWatchedDate != nil }))) ?? []
+        guard !watched.isEmpty else { return }
+        for bookmark in watched {
+            if bookmark.isArchived || bookmark.isTrashed {
+                stopWatching(bookmark)
+            } else if bookmark.itemType == .wishlistItem && !bookmark.isFavorite {
+                bookmark.isFavorite = true
+            }
+        }
+        try? context.save()
     }
 }
 

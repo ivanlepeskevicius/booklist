@@ -9,6 +9,8 @@ struct SidebarView: View {
     @Query(sort: \SmartFolder.sortOrder) private var smartFolders: [SmartFolder]
     @AppStorage(SmartFolders.enabledKey) private var smartFoldersEnabled = true
     @AppStorage(SmartFolders.expandedKey) private var smartFoldersExpanded = false
+    @AppStorage(MainMenuItem.orderKey) private var mainMenuOrder = ""
+    @AppStorage(MainMenuItem.expandedKey) private var mainMenuExpanded = true
     @State private var smartFolderToRename: SmartFolder?
     @State private var renameText = ""
 
@@ -52,20 +54,13 @@ struct SidebarView: View {
         return counts
     }
 
-    private var rootFolders: [Folder] {
-        allFolders.filter { $0.parent == nil }
-    }
+    private var mainMenuItems: [MainMenuItem] { MainMenuItem.ordered(from: mainMenuOrder) }
 
-    private func deleteSmartFolder(_ smart: SmartFolder) {
-        // Only the saved search goes; the items it showed are untouched.
-        if selection == .smartFolder(smart.id) { selection = .inbox }
-        modelContext.delete(smart)
-        try? modelContext.save()
-    }
-
-    var body: some View {
-        List(selection: $selection) {
-            Label("Inbox", systemImage: "tray")
+    @ViewBuilder
+    private func mainMenuRow(_ item: MainMenuItem) -> some View {
+        switch item {
+        case .inbox:
+            Label(item.title, systemImage: item.systemImage)
                 .badge(inboxCount)
                 .tag(SidebarSelection.inbox)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,29 +76,59 @@ struct SidebarView: View {
                             .allowsHitTesting(false)
                     }
                 }
-
-            // No count badge: Inbox and Wishlist count items still to file; favorites aren't a to-do.
-            Label("Favorites", systemImage: "heart")
+        // No count badge: Inbox and Wishlist count items still to file; favorites aren't a to-do.
+        case .favorites:
+            Label(item.title, systemImage: item.systemImage)
                 .tag(SidebarSelection.favorites)
-
-            Label("Wishlist", systemImage: "cart")
+        case .wishlist:
+            Label(item.title, systemImage: item.systemImage)
                 .badge(wishlistCount)
                 .tag(SidebarSelection.wishlist)
-
-            Label("All", systemImage: "square.stack")
+        case .all:
+            Label(item.title, systemImage: item.systemImage)
                 .tag(SidebarSelection.all)
-
-            // No count on purpose: Rediscover is an invitation, not a to-do.
-            Label("Rediscover", systemImage: "sparkles")
+        // No counts on the rest: Rediscover is an invitation, the Archive and Trash are already dealt with.
+        case .rediscover:
+            Label(item.title, systemImage: item.systemImage)
                 .tag(SidebarSelection.rediscover)
-
-            // No count: the Archive isn't a to-do either.
-            Label("Archive", systemImage: "archivebox")
+        case .archive:
+            Label(item.title, systemImage: item.systemImage)
                 .tag(SidebarSelection.archive)
-
-            // No count: what's in the Trash is already dealt with.
-            Label("Trash", systemImage: "trash")
+        case .trash:
+            Label(item.title, systemImage: item.systemImage)
                 .tag(SidebarSelection.trash)
+        }
+    }
+
+    private var rootFolders: [Folder] {
+        allFolders.filter { $0.parent == nil }
+    }
+
+    private func deleteSmartFolder(_ smart: SmartFolder) {
+        // Only the saved search goes; the items it showed are untouched.
+        if selection == .smartFolder(smart.id) { selection = .inbox }
+        modelContext.delete(smart)
+        try? modelContext.save()
+    }
+
+    var body: some View {
+        List(selection: $selection) {
+            // The fixed views. Reordered in Organize mode (no drag & drop, like folders); the order
+            // and the open/closed state are remembered. Always open while organizing.
+            Section(isExpanded: isOrganizing ? .constant(true) : $mainMenuExpanded) {
+                if isOrganizing {
+                    ForEach(mainMenuItems, id: \.self) { item in
+                        MainMenuOrganizeRow(item: item, items: mainMenuItems) { mainMenuOrder = $0 }
+                            .selectionDisabled()
+                    }
+                } else {
+                    ForEach(mainMenuItems, id: \.self) { item in
+                        mainMenuRow(item)
+                    }
+                }
+            } header: {
+                Text("Main menu")
+            }
 
             if smartFoldersEnabled && !smartFolders.isEmpty {
                 // Saved searches; collapsed until opened. No counts: they aren't to-dos.
@@ -128,18 +153,17 @@ struct SidebarView: View {
                     }
                     .buttonStyle(.plain)
                     Spacer()
-                    if !allFolders.isEmpty || isOrganizing {
-                        Button(isOrganizing ? "Done" : "Organize") {
-                            // Leaving Organize starts fresh from Inbox: testers found the folder they
-                            // had open before organizing still highlighted, as if it were part of the result.
-                            if isOrganizing, case .folder = selection { selection = .inbox }
-                            withAnimation(.easeInOut(duration: 0.15)) { isOrganizing.toggle() }
-                        }
-                        .buttonStyle(.borderless)
-                        .font(.callout.weight(isOrganizing ? .semibold : .regular))
-                        .help(isOrganizing ? "Finish organizing folders"
-                                           : "Reorder and nest folders with buttons instead of dragging")
+                    // Always offered: the Main menu can be reordered even without folders.
+                    Button(isOrganizing ? "Done" : "Organize") {
+                        // Leaving Organize starts fresh from Inbox: testers found the folder they
+                        // had open before organizing still highlighted, as if it were part of the result.
+                        if isOrganizing, case .folder = selection { selection = .inbox }
+                        withAnimation(.easeInOut(duration: 0.15)) { isOrganizing.toggle() }
                     }
+                    .buttonStyle(.borderless)
+                    .font(.callout.weight(isOrganizing ? .semibold : .regular))
+                    .help(isOrganizing ? "Finish organizing"
+                                       : "Reorder the Main menu, and reorder and nest folders")
                 }
                 .selectionDisabled()
 
@@ -328,5 +352,109 @@ struct SidebarView: View {
 
     private func subtreeContains(id: UUID, parentID: UUID) -> Bool {
         FolderTree.contains(targetID: id, in: parentID, folders: allFolders)
+    }
+}
+
+/// The fixed views at the top of the sidebar, in the user's order.
+enum MainMenuItem: String, CaseIterable {
+    case inbox, favorites, wishlist, all, rediscover, archive, trash
+
+    static let orderKey = "sidebarMainMenuOrder"
+    static let expandedKey = "sidebarMainMenuExpanded"
+
+    /// The saved order; unknown names are dropped and missing items (e.g. added in a later version)
+    /// are appended, so every item always shows exactly once.
+    static func ordered(from stored: String) -> [MainMenuItem] {
+        var items: [MainMenuItem] = []
+        for name in stored.split(separator: ",") {
+            if let item = MainMenuItem(rawValue: String(name)), !items.contains(item) { items.append(item) }
+        }
+        return items + allCases.filter { !items.contains($0) }
+    }
+
+    static func storageString(_ items: [MainMenuItem]) -> String {
+        items.map(\.rawValue).joined(separator: ",")
+    }
+
+    /// The order with `item` moved one place up (-1) or down (+1); nil at either end.
+    static func shifted(_ items: [MainMenuItem], moving item: MainMenuItem, by offset: Int) -> [MainMenuItem]? {
+        guard let index = items.firstIndex(of: item), items.indices.contains(index + offset) else { return nil }
+        var result = items
+        result.swapAt(index, index + offset)
+        return result
+    }
+
+    var title: String {
+        switch self {
+        case .inbox:      "Inbox"
+        case .favorites:  "Favorites"
+        case .wishlist:   "Wishlist"
+        case .all:        "All"
+        case .rediscover: "Rediscover"
+        case .archive:    "Archive"
+        case .trash:      "Trash"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .inbox:      "tray"
+        case .favorites:  "heart"
+        case .wishlist:   "cart"
+        case .all:        "square.stack"
+        case .rediscover: "sparkles"
+        case .archive:    "archivebox"
+        case .trash:      "trash"
+        }
+    }
+
+    var selection: SidebarSelection {
+        switch self {
+        case .inbox:      .inbox
+        case .favorites:  .favorites
+        case .wishlist:   .wishlist
+        case .all:        .all
+        case .rediscover: .rediscover
+        case .archive:    .archive
+        case .trash:      .trash
+        }
+    }
+}
+
+/// A Main menu row in Organize mode: up/down buttons, like `FolderOrganizeRow`.
+private struct MainMenuOrganizeRow: View {
+    let item: MainMenuItem
+    let items: [MainMenuItem]
+    let onReorder: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Label(item.title, systemImage: item.systemImage)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 2) {
+                control("chevron.up", "Move \(item.title) up", offset: -1)
+                control("chevron.down", "Move \(item.title) down", offset: 1)
+            }
+            .font(.system(size: 11, weight: .semibold))
+        }
+        .padding(.vertical, 1)
+    }
+
+    private func control(_ icon: String, _ label: String, offset: Int) -> some View {
+        let reordered = MainMenuItem.shifted(items, moving: item, by: offset)
+        return Button {
+            if let reordered {
+                withAnimation { onReorder(MainMenuItem.storageString(reordered)) }
+            }
+        } label: {
+            Image(systemName: icon)
+                .frame(width: 18, height: 18)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .disabled(reordered == nil)
+        .help(label)
+        .accessibilityLabel(label)
     }
 }

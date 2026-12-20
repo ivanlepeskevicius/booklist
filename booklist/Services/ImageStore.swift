@@ -156,11 +156,20 @@ struct ImageStore {
     /// Fetches a remote URL, returning nil for non-2xx responses — a 404 page is HTML, not an
     /// image, and handing it to ImageIO only produces decode errors.
     private static func fetchRemote(_ url: URL) async throws -> Data? {
-        let (data, response) = try await URLSession.shared.data(from: url)
+        let (data, response) = try await URLSession.shared.data(from: secure(url))
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             return nil
         }
         return data
+    }
+
+    /// `http://` → `https://`. macOS blocks plain-http loads (App Transport Security), so an old
+    /// http image link would never load as it is; nearly every site serves the same file over https.
+    nonisolated static func secure(_ url: URL) -> URL {
+        guard url.scheme?.lowercased() == "http",
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        components.scheme = "https"
+        return components.url ?? url
     }
 
     /// Decodes image data directly at a reduced size without ever holding the full-resolution bitmap.

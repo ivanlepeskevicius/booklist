@@ -39,6 +39,8 @@ nonisolated struct SmartFilter: Codable, Hashable {
     var favoritesOnly = false
     var unreadOnly = false
     var priceDropsOnly = false
+    /// Only items on the price watchlist (the "Watched" chip in Favorites).
+    var watchedOnly = false
     /// Wishlist items whose price is below this (links and unreadable prices don't match).
     var priceUnder: Decimal?
     var notOpened: NotOpened?
@@ -46,21 +48,22 @@ nonisolated struct SmartFilter: Codable, Hashable {
     var host: String?
 
     init(scope: Scope = .all, search: String = "", tagIDs: Set<UUID> = [], favoritesOnly: Bool = false,
-         unreadOnly: Bool = false, priceDropsOnly: Bool = false, priceUnder: Decimal? = nil,
-         notOpened: NotOpened? = nil, host: String? = nil) {
+         unreadOnly: Bool = false, priceDropsOnly: Bool = false, watchedOnly: Bool = false,
+         priceUnder: Decimal? = nil, notOpened: NotOpened? = nil, host: String? = nil) {
         self.scope = scope
         self.search = search
         self.tagIDs = tagIDs
         self.favoritesOnly = favoritesOnly
         self.unreadOnly = unreadOnly
         self.priceDropsOnly = priceDropsOnly
+        self.watchedOnly = watchedOnly
         self.priceUnder = priceUnder
         self.notOpened = notOpened
         self.host = host
     }
 
     private enum CodingKeys: String, CodingKey {
-        case scope, search, tagIDs, favoritesOnly, unreadOnly, priceDropsOnly, priceUnder, notOpened, host
+        case scope, search, tagIDs, favoritesOnly, unreadOnly, priceDropsOnly, watchedOnly, priceUnder, notOpened, host
     }
 
     init(from decoder: any Decoder) throws {
@@ -71,6 +74,7 @@ nonisolated struct SmartFilter: Codable, Hashable {
         favoritesOnly  = try c.decodeIfPresent(Bool.self, forKey: .favoritesOnly) ?? false
         unreadOnly     = try c.decodeIfPresent(Bool.self, forKey: .unreadOnly) ?? false
         priceDropsOnly = try c.decodeIfPresent(Bool.self, forKey: .priceDropsOnly) ?? false
+        watchedOnly    = try c.decodeIfPresent(Bool.self, forKey: .watchedOnly) ?? false
         priceUnder     = try c.decodeIfPresent(Decimal.self, forKey: .priceUnder)
         // An unknown choice from a newer version is dropped rather than failing the whole filter.
         notOpened      = (try? c.decodeIfPresent(NotOpened.self, forKey: .notOpened)) ?? nil
@@ -79,7 +83,7 @@ nonisolated struct SmartFilter: Codable, Hashable {
 
     /// Whether anything beyond the scope narrows the view.
     var hasFilters: Bool {
-        !search.isEmpty || !tagIDs.isEmpty || favoritesOnly || unreadOnly || priceDropsOnly
+        !search.isEmpty || !tagIDs.isEmpty || favoritesOnly || unreadOnly || priceDropsOnly || watchedOnly
             || priceUnder != nil || notOpened != nil || host != nil
     }
 
@@ -107,6 +111,7 @@ extension SmartFilter {
         if favoritesOnly && !bookmark.isFavorite { return false }
         if unreadOnly && !bookmark.isUnread { return false }
         if priceDropsOnly && !bookmark.hasPriceDrop { return false }
+        if watchedOnly && !bookmark.isPriceWatched { return false }
         if !tagIDs.isEmpty && !bookmark.tags.contains(where: { tagIDs.contains($0.id) }) { return false }
         if let priceUnder {
             guard bookmark.itemType == .wishlistItem, let price = bookmark.price,

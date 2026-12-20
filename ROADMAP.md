@@ -229,7 +229,7 @@ Steps
   shop at most every 2 min, items due 5 days after their last check (1 day while a drop waits)
 - [x] Card/list/preview badge + "Price dropped" chip in the tag filter bar; opening clears it
 - [x] Settings › Wishlist: "Watch for price drops" (off) + "Show a drop of" (any/5/10/20%)
-- [x] Watchlist of at most 20 items the user picks ("Watch Price", eye icon) — Ivan, 2026-12-19
+- [x] Watchlist of at most 20 items the user picks ("Watch Price", eye icon) — Ivan, 2026-12-19; raised to 50 on 2026-12-20
 - [x] Measure (20 watched items, Debug, M2, copy of Ivan's library, real shops): 20 checks in 7 min;
   ~9 s CPU in total (~0.45 s per page, ~2% of one core while checking, nothing in between);
   memory 81–116 MB, no growth (price watch off: 105 MB). 16 of 20 pages gave a price.
@@ -332,3 +332,5 @@ New bugs, tester requests and ideas land here first. Move them to a milestone or
 | 2026-12-19 | Another performance sweep | Ivan | ✅ 1,000 / 5,000 generated items: no leaks, idle main thread asleep, memory ~420–500 MB peak at 5,000. Selecting a card: masonry cards now redraw only when their own inputs change (56 → 48 ms at 5,000; 13 ms at 1,000 — 1.3 (6) measured 41 ms at 5,000 on this macOS). The rest is SwiftUI's observation bookkeeping, grows with library size; not worth a rewrite at real library sizes |
 | 2026-12-03 | **"Uncategorized" filter**: show only items that aren't in any folder yet, in views that mix filed and unfiled items (All, Favorites, smart folders) — after moving things into folders, the leftovers were hard to spot | Tester (folder line feedback) | ⬜ To decide: a chip in the filter bar (like Unread), a Filter menu entry (fits smart folders: `SmartFilter` field, no model change), or both |
 | 2026-12-19 | Full review: performance + usability | Ivan | ✅ Done now (Ivan's pick): cached favicons, Save Link form usable while the page loads (typed values win) + saved at once, Sync warns/asks when on without a folder. Open from the review: keep web card photos on disk across launches (#5, depends on how many cards use web photos), lighter list rows (#6, ~4 ms each), cache decoded note formatting (#7), quit-time backup/sync off the main thread (#8), one-pass sidebar counts (#9) |
+| 2026-12-20 | Sidebar "Main menu" section (collapsible, reordered in Organize); icon next to every view title; watchlist up to 50; watching = favorite; "Watched" chip in Favorites; archive/trash ends a watch | Ivan | ✅ Done |
+| 2026-12-20 | Folder icons: more everyday variety than Apple's SF Symbols (Open Symbols) | Ivan | ✅ Picker uses 4,267 Tabler icons (trimmed); existing folders keep their icons; app ~66 MB |

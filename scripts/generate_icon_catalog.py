@@ -1,113 +1,78 @@
 #!/usr/bin/env python3
-"""Generates booklist/Resources/IconCatalog.json for the folder icon picker.
+"""Generates the folder icon picker's data from Tabler icons and Unicode emoji.
 
-  * SF Symbols — read from the macOS system catalogue (CoreGlyphs.bundle): every symbol
-    this Mac has, in Apple's order and categories (the same ones the SF Symbols app shows),
-    plus Apple's search keywords. Symbols newer than the deployment target are listed in
-    `symbolMinimumOS` so the app can hide them on older macOS versions; ones that are only
-    renamed there map to their old name in `symbolFallbacks`.
+  * Symbols — Tabler (https://tabler.io/icons, MIT) as SF Symbol templates made by Open Symbols
+    (https://opensymbols.dev). Trimmed to the outline icons without the crossed-out "-off"
+    variants and brand logos (~4,300). Each becomes a symbol set in
+    booklist/Assets.xcassets/Tabler/ (drawn with `Image("Tabler/<name>")`), listed in
+    IconCatalog.json by Tabler's own categories, with Tabler's tags as search keywords.
   * Emoji — from the official Unicode emoji-test.txt: fully-qualified emoji grouped like
     the system picker, with names for search. Skin-tone variants are skipped.
 
-Re-run after a macOS / Xcode update to pick up new symbols:
-    python3 scripts/generate_icon_catalog.py
+Inputs (download into an empty folder of their own, then pass the paths):
+  * https://github.com/OrchardKit/open-symbols/releases/latest → tabler.zip (unzip it)
+  * https://unpkg.com/@tabler/icons@<version>/icons.json — the version Open Symbols' tabler/README.md names
+
+    python3 -I scripts/generate_icon_catalog.py <unzipped>/tabler/symbols <path>/icons.json
 """
 import json
 import pathlib
-import platform
 import re
-import subprocess
+import shutil
+import sys
 import urllib.request
 
-DEPLOYMENT_TARGET = (26, 4)      # keep in sync with MACOSX_DEPLOYMENT_TARGET
-# Symbols newer than the deployment target are included up to this Mac's macOS, tagged with the
-# version they need (`symbolMinimumOS`); the app hides them on older systems.
-SYSTEM_VERSION = tuple(int(part) for part in platform.mac_ver()[0].split("."))
 EMOJI_VERSION = "16.0"           # newest Unicode emoji release fully supported by macOS 26
 
-GLYPHS = pathlib.Path("/System/Library/CoreServices/CoreGlyphs.bundle/Contents/Resources")
-OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "booklist" / "Resources" / "IconCatalog.json"
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "booklist"
+OUTPUT = ROOT / "Resources" / "IconCatalog.json"
+ASSETS = ROOT / "Assets.xcassets" / "Tabler"
 
-# Apple's category keys → display names. Meta categories (all, whatsnew, draw, variable,
-# multicolor) describe rendering features, not subjects, so they're skipped.
-CATEGORY_LABELS = {
-    "communication": "Communication", "weather": "Weather", "maps": "Maps",
-    "objectsandtools": "Objects & Tools", "devices": "Devices",
-    "cameraandphotos": "Camera & Photos", "gaming": "Gaming", "connectivity": "Connectivity",
-    "transportation": "Transportation", "automotive": "Automotive",
-    "accessibility": "Accessibility", "privacyandsecurity": "Privacy & Security",
-    "human": "Human", "home": "Home", "fitness": "Fitness", "nature": "Nature",
-    "editing": "Editing", "textformatting": "Text Formatting", "media": "Media",
-    "keyboard": "Keyboard", "commerce": "Commerce", "time": "Time", "health": "Health",
-    "shapes": "Shapes", "arrows": "Arrows", "indices": "Indices", "math": "Math",
-}
+# Everyday subjects first; technical ones (system, letters, numbers…) at the end.
+CATEGORY_ORDER = [
+    "E-commerce", "Food", "Buildings", "Nature", "Animals", "Laundry", "Sport", "Health",
+    "Vehicles", "Map", "Weather", "Media", "Games", "Photography", "Design", "Document",
+    "Communication", "Mood", "Gestures", "Devices", "Computers", "Currencies", "Charts",
+    "Electrical", "Development", "Database", "Version control", "Extensions", "System",
+    "Badges", "Symbols", "Shapes", "Arrows", "Math", "Logic", "Text", "Letters", "Numbers",
+    "Gender", "Zodiac",
+]
 
-# Script/locale-specific duplicates of a base symbol (e.g. "0.circle.ar", "text.rtl").
-LOCALIZED_SUFFIXES = {
-    "ar", "hi", "rtl", "he", "ja", "th", "zh", "bn", "gu", "kn", "ko", "ml", "mni", "mr",
-    "or", "pa", "sat", "te", "si", "ta", "el", "ru", "km", "my", "traditional",
-}
+SYMBOLSET_CONTENTS = {"info": {"author": "xcode", "version": 1}}
 
 
-def load_plist(name):
-    return json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-", str(GLYPHS / name)]))
+def is_kept(name):
+    return not name.endswith("-off") and not name.startswith("brand-")
 
 
-def version_tuple(text):
-    return tuple(int(part) for part in text.split("."))
+def build_symbols(symbols_dir, meta):
+    names = [n for n in meta if is_kept(n) and (symbols_dir / f"{n}.svg").exists()]
+    by_category = {}
+    for name in sorted(names):
+        by_category.setdefault(meta[name].get("category") or "Other", []).append(name)
+    order = CATEGORY_ORDER + sorted(set(by_category) - set(CATEGORY_ORDER))
+    sections = [{"title": c, "items": by_category[c]} for c in order if c in by_category]
+    keywords = {}
+    for name in names:
+        # Tags repeat the name's own words and include bare numbers; keep the descriptive ones.
+        own = set(name.split("-"))
+        tags = [str(t).lower() for t in meta[name].get("tags", []) if isinstance(t, str)]
+        keywords[name] = [t for t in dict.fromkeys(tags) if t not in own and not t.isdigit()]
+    return names, sections, keywords
 
 
-def build_symbols():
-    order = load_plist("symbol_order.plist")
-    categories = load_plist("symbol_categories.plist")
-    availability = load_plist("name_availability.plist")
-    keywords = load_plist("symbol_search.plist")
-    releases = availability["year_to_release"]
-
-    names = set(order)
-
-    def is_localized(name):
-        base, _, last = name.rpartition(".")
-        return bool(base) and last in LOCALIZED_SUFFIXES and base in names
-
-    def mac_version(name):
-        year = availability["symbols"].get(name)
-        return releases.get(year, {}).get("macOS") if year else None
-
-    def available(name):
-        mac = mac_version(name)
-        return mac is not None and version_tuple(mac) <= SYSTEM_VERSION
-
-    def available_on_target(name):
-        mac = mac_version(name)
-        return mac is not None and version_tuple(mac) <= DEPLOYMENT_TARGET
-
-    usable = [n for n in order if available(n) and not is_localized(n)]
-    minimum_os = {n: mac_version(n) for n in usable if version_tuple(mac_version(n)) > DEPLOYMENT_TARGET}
-
-    sections = {key: [] for key in CATEGORY_LABELS}
-    other = []
-    for name in usable:
-        # dict.fromkeys de-duplicates while keeping order — Apple's data occasionally lists a
-        # category twice for one symbol (e.g. camera.filters → editing, editing).
-        keys = [k for k in dict.fromkeys(categories.get(name, [])) if k in CATEGORY_LABELS]
-        for key in keys:
-            sections[key].append(name)
-        if not keys:
-            other.append(name)
-
-    result = [{"title": CATEGORY_LABELS[k], "items": v} for k, v in sections.items() if v]
-    if other:
-        result.append({"title": "Other", "items": other})
-    usable_set = set(usable)
-    search = {n: kws for n, kws in keywords.items() if n in usable_set}
-    # Renamed symbols (e.g. "doc" → "document"): old names still render, and folders saved
-    # with them should still match their symbol in the picker and in search.
-    aliases = {old: new for old, new in load_plist("name_aliases.strings").items() if new in usable_set}
-    # Renamed in a release newer than the deployment target (airplane.ticket → .perforated):
-    # older systems show the symbol under its old name instead of losing it.
-    fallbacks = {new: old for old, new in aliases.items() if new in minimum_os and available_on_target(old)}
-    return result, search, aliases, minimum_os, fallbacks, len(usable)
+def write_assets(symbols_dir, names):
+    if ASSETS.exists():
+        shutil.rmtree(ASSETS)
+    ASSETS.mkdir(parents=True)
+    (ASSETS / "Contents.json").write_text(json.dumps(
+        {"info": {"author": "xcode", "version": 1}, "properties": {"provides-namespace": True}}, indent=2))
+    for name in names:
+        folder = ASSETS / f"{name}.symbolset"
+        folder.mkdir()
+        shutil.copyfile(symbols_dir / f"{name}.svg", folder / f"{name}.svg")
+        contents = dict(SYMBOLSET_CONTENTS, symbols=[{"filename": f"{name}.svg", "idiom": "universal"}])
+        (folder / "Contents.json").write_text(json.dumps(contents, indent=2))
 
 
 def build_emoji():
@@ -133,18 +98,21 @@ def build_emoji():
 
 
 def main():
-    symbols, keywords, aliases, minimum_os, fallbacks, symbol_count = build_symbols()
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    symbols_dir = pathlib.Path(sys.argv[1])
+    meta = json.loads(pathlib.Path(sys.argv[2]).read_text())
+    names, sections, keywords = build_symbols(symbols_dir, meta)
+    write_assets(symbols_dir, names)
     emoji = build_emoji()
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(json.dumps(
-        {"symbolSections": symbols, "symbolKeywords": keywords, "symbolAliases": aliases,
-         "symbolMinimumOS": minimum_os, "symbolFallbacks": fallbacks, "emojiSections": emoji},
+        {"symbolSections": sections, "symbolKeywords": keywords, "emojiSections": emoji},
         ensure_ascii=False, separators=(",", ":"),
     ))
     emoji_count = sum(len(g["items"]) for g in emoji)
-    print(f"Wrote {OUTPUT} — {symbol_count} symbols in {len(symbols)} categories "
-          f"({len(minimum_os)} need macOS newer than {'.'.join(map(str, DEPLOYMENT_TARGET))}), "
-          f"{emoji_count} emoji in {len(emoji)} groups")
+    print(f"Wrote {OUTPUT} — {len(names)} Tabler symbols in {len(sections)} categories, "
+          f"{emoji_count} emoji in {len(emoji)} groups; symbol sets in {ASSETS}")
 
 
 if __name__ == "__main__":

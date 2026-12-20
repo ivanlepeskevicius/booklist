@@ -438,6 +438,7 @@ struct booklistApp: App {
                     // Idles unless price watch is on (Settings › Wishlist). Never in tests:
                     // the test host uses the real library and would fetch shop pages.
                     if !LaunchMode.isUITesting && !LaunchMode.isHostingTests {
+                        PriceWatch.applyRules(context: context)
                         PriceWatcher.shared.start(container: sharedModelContainer)
                     }
                     #if DEBUG

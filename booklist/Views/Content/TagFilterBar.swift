@@ -15,6 +15,8 @@ struct TagFilterBar: View {
     var unreadOnly: Binding<Bool>? = nil
     /// The "Price dropped" chip, after Unread. nil = no chip (nothing in the view got cheaper).
     var priceDropsOnly: Binding<Bool>? = nil
+    /// The "Watched" chip, after Price dropped (Favorites only). nil = no chip.
+    var watchedOnly: Binding<Bool>? = nil
     /// The Filter menu (also saved by smart folders). `priceUnder` nil = not offered (no prices here).
     var priceUnder: Binding<Decimal?>? = nil
     var notOpened: Binding<SmartFilter.NotOpened?>? = nil
@@ -69,6 +71,7 @@ struct TagFilterBar: View {
                     if let favoritesOnly { favoritesChip(favoritesOnly) }
                     if let unreadOnly { unreadChip(unreadOnly) }
                     if let priceDropsOnly { priceDropChip(priceDropsOnly) }
+                    if let watchedOnly { watchedChip(watchedOnly) }
                     activeFilterChips
                     if used.isEmpty && !unused.isEmpty {
                         Text("No tags in this view")
@@ -89,6 +92,7 @@ struct TagFilterBar: View {
                     if let favoritesOnly { favoritesChip(favoritesOnly) }
                     if let unreadOnly { unreadChip(unreadOnly) }
                     if let priceDropsOnly { priceDropChip(priceDropsOnly) }
+                    if let watchedOnly { watchedChip(watchedOnly) }
                     activeFilterChips
                     if used.isEmpty {
                         Text("No tags in this view")
@@ -194,6 +198,22 @@ struct TagFilterBar: View {
         }
         .buttonStyle(.plain)
         .help(isOn.wrappedValue ? "Show everything" : "Show only items that got cheaper")
+    }
+
+    private func watchedChip(_ isOn: Binding<Bool>) -> some View {
+        Button {
+            isOn.wrappedValue.toggle()
+        } label: {
+            Label("Watched", systemImage: "eye")
+                .font(.caption)
+                .fontWeight(isOn.wrappedValue ? .semibold : .regular)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(isOn.wrappedValue ? Color.accentColor : Color.accentColor.opacity(0.12), in: Capsule())
+                .foregroundStyle(isOn.wrappedValue ? .white : Color.accentColor)
+        }
+        .buttonStyle(.plain)
+        .help(isOn.wrappedValue ? "Show all favorites" : "Show only items whose price is watched")
     }
 
     // MARK: - Filter menu

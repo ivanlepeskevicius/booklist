@@ -520,7 +520,7 @@ struct PriceWatchTests {
         }
     }
 
-    @Test("At most 20 items are watched; archived and trashed ones don't count")
+    @Test("At most 50 items are watched; archived and trashed ones don't count")
     func watchLimit() throws {
         let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
@@ -532,7 +532,7 @@ struct PriceWatchTests {
         }
         let items = (0..<PriceWatch.limit).map(item)
         #expect(items.allSatisfy { PriceWatch.setWatched($0, to: true, context: context) })
-        #expect(PriceWatch.watchedCount(context: context) == 20)
+        #expect(PriceWatch.watchedCount(context: context) == PriceWatch.limit)
 
         let extra = item(99)
         #expect(!PriceWatch.setWatched(extra, to: true, context: context) && !extra.isPriceWatched)
@@ -542,7 +542,82 @@ struct PriceWatchTests {
         #expect(PriceWatch.setWatched(extra, to: true, context: context))
         items[1].archivedDate = Date()
         items[2].deletedDate = Date()
-        #expect(PriceWatch.watchedCount(context: context) == 18)
+        #expect(PriceWatch.watchedCount(context: context) == PriceWatch.limit - 2)
+    }
+
+    @Test("Watching an item makes it a favorite; stopping the watch keeps it a favorite")
+    func watchingFavorites() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let item = Bookmark(title: "Lamp", url: "https://shop.example/lamp", itemType: .wishlistItem, price: "€40")
+        context.insert(item)
+        #expect(!item.isFavorite)
+        #expect(PriceWatch.setWatched(item, to: true, context: context))
+        #expect(item.isFavorite)
+        PriceWatch.setWatched(item, to: false, context: context)
+        #expect(!item.isPriceWatched && item.isFavorite)
+    }
+
+    @Test("Archiving or trashing an item ends its watch; bringing it back doesn't restart it")
+    func lettingGoStopsWatching() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let archived = Bookmark(title: "a", url: "https://shop.example/a", itemType: .wishlistItem, price: "€10")
+        let trashed = Bookmark(title: "b", url: "https://shop.example/b", itemType: .wishlistItem, price: "€10")
+        [archived, trashed].forEach { context.insert($0) }
+        for item in [archived, trashed] { PriceWatch.setWatched(item, to: true, context: context) }
+        trashed.priceDropPending = "€8"
+
+        BookmarkBulkActions.setArchived([archived], to: true)
+        BookmarkBulkActions.moveToTrash([trashed], context: context)
+        #expect(!archived.isPriceWatched && !trashed.isPriceWatched && trashed.priceDropPending == nil)
+
+        BookmarkBulkActions.setArchived([archived], to: false)
+        BookmarkBulkActions.restoreFromTrash([trashed])
+        #expect(!archived.isPriceWatched && !trashed.isPriceWatched)
+        #expect(archived.isFavorite && trashed.isFavorite)
+    }
+
+    @Test("Libraries from before the rules: watched items become favorites, archived/trashed ones stop")
+    func applyRules() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let active = Bookmark(title: "a", url: "https://shop.example/a", itemType: .wishlistItem, price: "€10")
+        let archived = Bookmark(title: "b", url: "https://shop.example/b", itemType: .wishlistItem, price: "€10")
+        let trashed = Bookmark(title: "c", url: "https://shop.example/c", itemType: .wishlistItem, price: "€10")
+        for item in [active, archived, trashed] {
+            context.insert(item)
+            item.priceWatchedDate = Date()   // set directly, as older versions did, without favoriting
+        }
+        archived.archivedDate = Date()
+        trashed.deletedDate = Date()
+
+        PriceWatch.applyRules(context: context)
+        #expect(active.isPriceWatched && active.isFavorite)
+        #expect(!archived.isPriceWatched && !trashed.isPriceWatched)
+    }
+
+    @Test("The Watched filter keeps only watched items, and smart folders remember it")
+    func watchedFilter() throws {
+        let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let watched = Bookmark(title: "a", url: "https://shop.example/a", itemType: .wishlistItem, price: "€10")
+        let other = Bookmark(title: "b", url: "https://shop.example/b", itemType: .wishlistItem, price: "€10")
+        [watched, other].forEach { context.insert($0) }
+        PriceWatch.setWatched(watched, to: true, context: context)
+        other.isFavorite = true
+
+        let filter = SmartFilter(scope: .favorites, watchedOnly: true)
+        #expect(filter.matches(watched, now: Date()) && !filter.matches(other, now: Date()))
+        #expect(filter.hasFilters)
+        #expect(SmartFilter(data: filter.data).watchedOnly)
+        // Saved before the Watched filter existed: decodes as off.
+        let old = try #require(#"{"scope":"favorites","priceDropsOnly":true}"#.data(using: .utf8))
+        #expect(!SmartFilter(data: old).watchedOnly && SmartFilter(data: old).priceDropsOnly)
     }
 
     @Test("Only wishlist items with a price on a checkable page can be watched")
@@ -690,5 +765,47 @@ struct SmartFolderTests {
         old.removeValue(forKey: "smartFolders")
         let oldData = try decoder.decode(SyncData.self, from: JSONSerialization.data(withJSONObject: old))
         #expect(oldData.smartFolders.isEmpty)
+    }
+}
+
+@Suite("Sidebar main menu order")
+struct MainMenuOrderTests {
+    @Test("No saved order gives the default order")
+    func defaultOrder() {
+        #expect(MainMenuItem.ordered(from: "") == MainMenuItem.allCases)
+    }
+
+    @Test("A saved order round-trips")
+    func roundTrip() {
+        let items: [MainMenuItem] = [.trash, .inbox, .all, .wishlist, .favorites, .archive, .rediscover]
+        #expect(MainMenuItem.ordered(from: MainMenuItem.storageString(items)) == items)
+    }
+
+    @Test("Organize's up/down buttons swap neighbours and stop at either end")
+    func shifted() {
+        let items = MainMenuItem.allCases
+        #expect(MainMenuItem.shifted(items, moving: .favorites, by: -1)?.prefix(2) == [.favorites, .inbox])
+        #expect(MainMenuItem.shifted(items, moving: .inbox, by: 1)?.prefix(2) == [.favorites, .inbox])
+        #expect(MainMenuItem.shifted(items, moving: .inbox, by: -1) == nil)
+        #expect(MainMenuItem.shifted(items, moving: .trash, by: 1) == nil)
+    }
+
+    @Test("Unknown and repeated names are dropped; missing items are added at the end")
+    func repairsBadData() {
+        #expect(MainMenuItem.ordered(from: "wishlist,bogus,wishlist,inbox")
+                == [.wishlist, .inbox, .favorites, .all, .rediscover, .archive, .trash])
+    }
+}
+
+@Suite("Image loading")
+struct ImageURLTests {
+    @Test("http image links are loaded over https (macOS blocks plain http)")
+    func upgradesHTTP() throws {
+        let http = try #require(URL(string: "http://www.example.com/a.jpg?x=1"))
+        #expect(ImageStore.secure(http).absoluteString == "https://www.example.com/a.jpg?x=1")
+        let https = try #require(URL(string: "https://example.com/b.png"))
+        #expect(ImageStore.secure(https) == https)
+        let file = URL(fileURLWithPath: "/tmp/c.jpg")
+        #expect(ImageStore.secure(file) == file)
     }
 }

@@ -186,7 +186,10 @@ enum BookmarkBulkActions {
     /// Delete as the user sees it: into the Trash, which empties itself (`Trash`). Saved at once
     /// so ⌘Z brings the items back.
     static func moveToTrash(_ bookmarks: [Bookmark], context: ModelContext, now: Date = Date()) {
-        for bookmark in bookmarks where !bookmark.isTrashed { bookmark.deletedDate = now }
+        for bookmark in bookmarks where !bookmark.isTrashed {
+            bookmark.deletedDate = now
+            PriceWatch.stopWatching(bookmark)
+        }
         try? context.save()
     }
 
@@ -238,6 +241,7 @@ enum BookmarkBulkActions {
     static func setArchived(_ bookmarks: [Bookmark], to archived: Bool, now: Date = Date()) {
         for bookmark in bookmarks where bookmark.isArchived != archived {
             bookmark.archivedDate = archived ? now : nil
+            if archived { PriceWatch.stopWatching(bookmark) }
         }
     }
 

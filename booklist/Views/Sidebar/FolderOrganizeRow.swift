@@ -13,11 +13,7 @@ struct FolderOrganizeRow: View {
             Label {
                 Text(folder.name).lineLimit(1)
             } icon: {
-                if isSFSymbolName(folder.icon) {
-                    Image(systemName: folder.icon).foregroundStyle(Color(hex: folder.color))
-                } else {
-                    Text(folder.icon)
-                }
+                FolderIconImage(icon: folder.icon, color: Color(hex: folder.color))
             }
             .padding(.leading, CGFloat(depth) * 14)
             .frame(maxWidth: .infinity, alignment: .leading)

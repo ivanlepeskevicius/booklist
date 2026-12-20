@@ -88,12 +88,7 @@ struct FolderRowView: View {
                 }
             }
         } icon: {
-            if isSFSymbolName(folder.icon) {
-                Image(systemName: folder.icon)
-                    .foregroundStyle(Color(hex: folder.color))
-            } else {
-                Text(folder.icon)
-            }
+            FolderIconImage(icon: folder.icon, color: Color(hex: folder.color))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

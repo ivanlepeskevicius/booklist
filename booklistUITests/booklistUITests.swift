@@ -967,6 +967,103 @@ final class UserFlowUITests: XCTestCase {
         XCTAssertTrue(waitForText(in: window, containing: "Miles Davis", timeout: 5), "Deleting the smart folder touched its items")
     }
 
+    /// Main menu: a collapsible section, reordered with Organize's up/down buttons (no drag & drop),
+    /// and the order is kept across launches. (Uses the app's real settings, so it restores the order.)
+    @MainActor
+    func testMainMenuSection() throws {
+        let defaultOrder = ["Inbox", "Favorites", "Wishlist", "All", "Rediscover", "Archive", "Trash"]
+        func mainMenuOrder() -> [String] {
+            guard let root = try? app.outlines.firstMatch.snapshot() else { return [] }
+            var names: [String] = []
+            func walk(_ node: XCUIElementSnapshot) {
+                if node.elementType == .staticText {
+                    let name = sidebarName(node)
+                    if defaultOrder.contains(name) && !names.contains(name) { names.append(name) }
+                }
+                node.children.forEach(walk)
+            }
+            walk(root)
+            return names
+        }
+        func control(_ label: String) -> XCUIElement {
+            window.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        }
+
+        launch()
+        let sidebar = app.outlines.firstMatch
+        XCTAssertTrue(sidebar.staticTexts["Main menu"].waitForExistence(timeout: 5), "No Main menu header\n\(sidebar.debugDescription)")
+        XCTAssertEqual(mainMenuOrder(), defaultOrder)
+
+        // Organize: Favorites moves up above Inbox.
+        window.buttons["Organize"].click()
+        let favoritesUp = control("Move Favorites up")
+        XCTAssertTrue(favoritesUp.waitForExistence(timeout: 5), "No Main menu controls in Organize\n\(sidebar.debugDescription)")
+        XCTAssertFalse(control("Move Inbox up").isEnabled, "The first row can't move further up")
+        favoritesUp.click()
+        XCTAssertTrue(waitUntil(timeout: 3) { mainMenuOrder().prefix(2) == ["Favorites", "Inbox"] },
+                      "Favorites didn't move up: \(mainMenuOrder())")
+        window.buttons["Done"].click()
+        XCTAssertTrue(waitUntil(timeout: 3) { !control("Move Inbox up").exists }, "Organize controls stayed after Done")
+
+        // Kept after a relaunch.
+        app.terminate()
+        launch()
+        XCTAssertEqual(Array(mainMenuOrder().prefix(2)), ["Favorites", "Inbox"], "The new order wasn't kept after relaunching")
+
+        // Collapse and expand with the header's disclosure button.
+        let header = sidebar.staticTexts["Main menu"]
+        header.hover()
+        let toggle = sidebar.disclosureTriangles.firstMatch.exists ? sidebar.disclosureTriangles.firstMatch
+                                                                  : sidebar.buttons.firstMatch
+        toggle.click()
+        XCTAssertTrue(waitUntil(timeout: 3) { mainMenuOrder().isEmpty }, "Main menu didn't collapse\n\(sidebar.debugDescription)")
+        header.hover()
+        toggle.click()
+        XCTAssertTrue(waitUntil(timeout: 3) { mainMenuOrder().count == defaultOrder.count }, "Main menu didn't expand")
+
+        // Put the default order back.
+        window.buttons["Organize"].click()
+        XCTAssertTrue(control("Move Inbox up").waitForExistence(timeout: 5))
+        control("Move Inbox up").click()
+        window.buttons["Done"].click()
+        XCTAssertTrue(waitUntil(timeout: 3) { mainMenuOrder() == defaultOrder }, "Order not restored: \(mainMenuOrder())")
+    }
+
+    /// Watching a price puts the item in Favorites, where the Watched chip filters to watched items;
+    /// archiving it ends the watch, and bringing it back doesn't restart it.
+    @MainActor
+    func testWatchedInFavorites() throws {
+        launch(["-priceWatchEnabled", "YES"])
+        selectSidebar("Wishlist")
+        let sony = window.staticTexts.matching(titlePredicate("Sony WH-1000XM5")).firstMatch
+        XCTAssertTrue(sony.waitForExistence(timeout: 10))
+        sony.rightClick()
+        app.menuItems["Watch Price"].click()
+
+        selectSidebar("Favorites")
+        XCTAssertTrue(sony.waitForExistence(timeout: 5), "A watched item isn't in Favorites\n\(window.debugDescription)")
+        let chip = window.buttons["Watched"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "No Watched chip in Favorites\n\(window.debugDescription)")
+        chip.click()
+        XCTAssertTrue(sony.waitForExistence(timeout: 3), "The Watched chip hid a watched item")
+        chip.click()
+
+        sony.rightClick()
+        app.menuItems["Archive"].click()
+        XCTAssertTrue(sony.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(chip.exists, "Watched chip still shown with nothing watched")
+        selectSidebar("Archive")
+        XCTAssertTrue(sony.waitForExistence(timeout: 5))
+        sony.rightClick()
+        app.menuItems["Bring Back"].click()
+        selectSidebar("Favorites")
+        XCTAssertTrue(sony.waitForExistence(timeout: 5), "Brought-back item left Favorites")
+        sony.rightClick()
+        XCTAssertTrue(app.menuItems["Watch Price"].waitForExistence(timeout: 3),
+                      "Bringing the item back restarted its watch\n\(app.menus.firstMatch.debugDescription)")
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     @MainActor
     func testSettingsTabs() throws {
         launch()
@@ -1100,37 +1197,5 @@ final class UserFlowUITests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(0.3))
         }
         return condition()
-    }
-}
-
-// TEMPORARY — hang reproduction, not to be committed.
-final class HangRepro: XCTestCase {
-    @MainActor
-    func testScrollRightAfterLaunch() throws {
-        try XCTSkipUnless(FileManager.default.fileExists(atPath: "/tmp/booklist-run-ui-tests"))
-        let extra = (ProcessInfo.processInfo.environment["REPRO_ARGS"] ?? "").split(separator: " ").map(String.init)
-        let app = launchBooklist(extraArguments: ["-profileRealLibrary"] + extra, windowTimeout: 60)
-        let window = app.windows.firstMatch
-        XCTAssertTrue(app.outlines.firstMatch.waitForExistence(timeout: 60))
-        let sections = (ProcessInfo.processInfo.environment["REPRO_SECTIONS"] ?? "Wishlist All").split(separator: " ").map(String.init)
-        for section in sections {
-            let texts = app.outlines.firstMatch.staticTexts
-            if let index = texts.allElementsBoundByIndex.firstIndex(where: { sidebarName($0) == section }) {
-                texts.element(boundBy: index).click()
-            }
-            let point = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
-            var steps: [Double] = []
-            for _ in 0..<60 {
-                let start = Date()
-                point.scroll(byDeltaX: 0, deltaY: -250)
-                steps.append(Date().timeIntervalSince(start))
-                if steps.last ?? 0 > 15 { break }
-            }
-            let sorted = steps.sorted()
-            print(String(format: "REPRO %@: %d scroll steps, median %.2f s, max %.2f s, total %.1f s", section, steps.count,
-                         sorted[sorted.count / 2], sorted.last ?? 0, steps.reduce(0, +)))
-            XCTAssertEqual(app.state, .runningForeground)
-        }
-        app.terminate()
     }
 }

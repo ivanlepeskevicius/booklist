@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--Generator: SymbolKit-->
+<!--Tabler (https://tabler.io/icons) by Paweł Kuna, under the MIT License (https://github.com/tabler/tabler-icons/blob/main/LICENSE). Converted to SF Symbols by Open Symbols (https://opensymbols.dev).-->
+<!DOCTYPE svg
+PUBLIC "-//W3C//DTD SVG 1.1//EN"
+       "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 3300 2200">
+ <style>.SFSymbolsPreviewWireframe {fill:none;opacity:1.0;stroke:black;stroke-width:0.5}
+</style>
+ <g id="Notes">
+  <rect height="2200" id="artboard" style="fill:white;opacity:1" width="3300" x="0" y="0"/>
+  <line style="fill:none;stroke:black;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="292" y2="292"/>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;font-weight:bold;" transform="matrix(1 0 0 1 263 322)">Weight/Scale Variations</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:middle;" transform="matrix(1 0 0 1 559.711 322)">Ultralight</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:middle;" transform="matrix(1 0 0 1 856.422 322)">Thin</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:middle;" transform="matrix(1 0 0 1 1153.13 322)">Light</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:middle;" transform="matrix(1 0 0 1 1449.84 322)">Regular</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:middle;" transform="matrix(1 0 0 1 1746.56 322)">Medium</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:middle;" transform="matrix(1 0 0 1 2043.27 322)">Semibold</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:middle;" transform="matrix(1 0 0 1 2339.98 322)">Bold</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:middle;" transform="matrix(1 0 0 1 2636.69 322)">Heavy</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:middle;" transform="matrix(1 0 0 1 2933.4 322)">Black</text>
+  <line style="fill:none;stroke:black;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1903" y2="1903"/>
+  <text id="template-version" style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:end;" transform="matrix(1 0 0 1 3036 1933)">Template v.7.0</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:end;" transform="matrix(1 0 0 1 3036 1951)">Requires Xcode 26 or greater</text>
+  <text id="descriptive-name" style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:end;" transform="matrix(1 0 0 1 3036 1969)">Generated from arrows-diff</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:end;" transform="matrix(1 0 0 1 3036 1987)">Typeset at 100.0 points</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;" transform="matrix(1 0 0 1 263 726)">Small</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;" transform="matrix(1 0 0 1 263 1156)">Medium</text>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;" transform="matrix(1 0 0 1 263 1586)">Large</text>
+ </g>
+ <g id="Guides">
+  <line id="Baseline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="696" y2="696"/>
+  <line id="Capline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="625.541" y2="625.541"/>
+  <line id="Baseline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1126" y2="1126"/>
+  <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.54" y2="1055.54"/>
+  <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556" y2="1556"/>
+  <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.54" y2="1485.54"/>
+  <line id="right-margin-Black-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="2981.245" x2="2981.245" y1="600.785" y2="720.121"/>
+  <line id="left-margin-Black-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="2885.555" x2="2885.555" y1="600.785" y2="720.121"/>
+  <line id="right-margin-Regular-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1496.366" x2="1496.366" y1="600.785" y2="720.121"/>
+  <line id="left-margin-Regular-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1403.314" x2="1403.314" y1="600.785" y2="720.121"/>
+  <line id="right-margin-Ultralight-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="603.585" x2="603.585" y1="600.785" y2="720.121"/>
+  <line id="left-margin-Ultralight-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="515.837" x2="515.837" y1="600.785" y2="720.121"/>
+ </g>
+ <g id="Symbols">
+  <g id="Black-S" transform="matrix(1 0 0 1 2885.555 696)">
+   <path class="SFSymbolsPreviewWireframe" d="M44.287 -14.96L79.858 -14.96L79.858 -27.091L44.287 -27.091ZM79.858 -14.96C83.208 -14.96 85.923 -17.676 85.923 -21.026C85.923 -24.376 83.208 -27.091 79.858 -27.091ZM44.287 -27.091C40.938 -27.091 38.222 -24.376 38.222 -21.026C38.222 -17.676 40.938 -14.96 44.287 -14.96ZM39.999 -16.737L54.227 -2.509L62.805 -11.086L48.576 -25.315ZM54.227 -2.509C56.595 -0.14 60.436 -0.14 62.805 -2.509C65.173 -4.877 65.173 -8.718 62.805 -11.086ZM48.576 -25.315C46.208 -27.683 42.367 -27.683 39.999 -25.315C37.63 -22.946 37.63 -19.105 39.999 -16.737ZM48.576 -16.737L62.805 -30.965L54.227 -39.543L39.999 -25.315ZM62.805 -30.965C65.173 -33.334 65.173 -37.174 62.805 -39.543C60.436 -41.911 56.595 -41.911 54.227 -39.543ZM39.999 -25.315C37.63 -22.946 37.63 -19.105 39.999 -16.737C42.367 -14.368 46.208 -14.368 48.576 -16.737ZM51.402 -55.548L15.831 -55.548L15.831 -43.417L51.402 -43.417ZM15.831 -55.548C12.481 -55.548 9.766 -52.832 9.766 -49.482C9.766 -46.132 12.481 -43.417 15.831 -43.417ZM51.402 -43.417C54.751 -43.417 57.467 -46.132 57.467 -49.482C57.467 -52.832 54.751 -55.548 51.402 -55.548ZM47.113 -53.771L32.884 -39.543L41.462 -30.965L55.69 -45.193ZM32.884 -39.543C30.516 -37.174 30.516 -33.334 32.884 -30.965C35.253 -28.596 39.094 -28.596 41.462 -30.965ZM55.69 -45.193C58.059 -47.562 58.059 -51.402 55.69 -53.771C53.322 -56.14 49.481 -56.14 47.113 -53.771ZM55.69 -53.771L41.462 -67.999L32.884 -59.421L47.113 -45.193ZM41.462 -67.999C39.094 -70.368 35.253 -70.368 32.884 -67.999C30.516 -65.631 30.516 -61.79 32.884 -59.421ZM47.113 -45.193C49.481 -42.825 53.322 -42.825 55.69 -45.193C58.059 -47.562 58.059 -51.402 55.69 -53.771Z"/>
+  </g>
+  <g id="Regular-S" transform="matrix(1 0 0 1 1403.314 696)">
+   <path class="SFSymbolsPreviewWireframe" d="M42.85 -16.874L79.61 -16.874L79.61 -24.226L42.85 -24.226ZM79.61 -16.874C81.64 -16.874 83.286 -18.52 83.286 -20.55C83.286 -22.58 81.64 -24.226 79.61 -24.226ZM42.85 -24.226C40.819 -24.226 39.174 -22.58 39.174 -20.55C39.174 -18.52 40.819 -16.874 42.85 -16.874ZM40.25 -17.951L54.954 -3.247L60.153 -8.445L45.449 -23.149ZM54.954 -3.247C56.39 -1.811 58.717 -1.811 60.153 -3.247C61.589 -4.682 61.589 -7.01 60.153 -8.445ZM45.449 -23.149C44.013 -24.585 41.686 -24.585 40.25 -23.149C38.815 -21.714 38.815 -19.386 40.25 -17.951ZM45.449 -17.951L60.153 -32.655L54.954 -37.853L40.25 -23.149ZM60.153 -32.655C61.589 -34.09 61.589 -36.418 60.153 -37.853C58.717 -39.289 56.39 -39.289 54.954 -37.853ZM40.25 -23.149C38.815 -21.714 38.815 -19.386 40.25 -17.951C41.686 -16.515 44.013 -16.515 45.449 -17.951ZM50.202 -53.634L13.442 -53.634L13.442 -46.282L50.202 -46.282ZM13.442 -53.634C11.411 -53.634 9.766 -51.988 9.766 -49.958C9.766 -47.928 11.411 -46.282 13.442 -46.282ZM50.202 -46.282C52.232 -46.282 53.878 -47.928 53.878 -49.958C53.878 -51.988 52.232 -53.634 50.202 -53.634ZM47.602 -52.557L32.898 -37.853L38.097 -32.655L52.801 -47.359ZM32.898 -37.853C31.463 -36.418 31.463 -34.09 32.898 -32.655C34.334 -31.219 36.661 -31.219 38.097 -32.655ZM52.801 -47.359C54.237 -48.794 54.237 -51.122 52.801 -52.557C51.365 -53.993 49.038 -53.993 47.602 -52.557ZM52.801 -52.557L38.097 -67.261L32.898 -62.063L47.602 -47.359ZM38.097 -67.261C36.661 -68.697 34.334 -68.697 32.898 -67.261C31.463 -65.826 31.463 -63.498 32.898 -62.063ZM47.602 -47.359C49.038 -45.923 51.365 -45.923 52.801 -47.359C54.237 -48.794 54.237 -51.122 52.801 -52.557Z"/>
+  </g>
+  <g id="Ultralight-S" transform="matrix(1 0 0 1 515.837 696)">
+   <path class="SFSymbolsPreviewWireframe" d="M40.209 -19.472L76.862 -19.472L76.862 -21.713L40.209 -21.713ZM76.862 -19.472C77.481 -19.472 77.983 -19.974 77.983 -20.593C77.983 -21.211 77.481 -21.713 76.862 -21.713ZM40.209 -21.713C39.59 -21.713 39.088 -21.211 39.088 -20.593C39.088 -19.974 39.59 -19.472 40.209 -19.472ZM39.417 -19.8L54.078 -5.139L55.662 -6.723L41.001 -21.385ZM54.078 -5.139C54.515 -4.701 55.225 -4.701 55.662 -5.139C56.1 -5.576 56.1 -6.286 55.662 -6.723ZM41.001 -21.385C40.563 -21.822 39.854 -21.822 39.417 -21.385C38.979 -20.947 38.979 -20.238 39.417 -19.8ZM41.001 -19.8L55.662 -34.462L54.078 -36.046L39.417 -21.385ZM55.662 -34.462C56.1 -34.899 56.1 -35.609 55.662 -36.046C55.225 -36.484 54.515 -36.484 54.078 -36.046ZM39.417 -21.385C38.979 -20.947 38.979 -20.238 39.417 -19.8C39.854 -19.363 40.563 -19.363 41.001 -19.8ZM47.539 -51.036L10.886 -51.036L10.886 -48.795L47.539 -48.795ZM10.886 -51.036C10.267 -51.036 9.766 -50.534 9.766 -49.915C9.766 -49.296 10.267 -48.795 10.886 -48.795ZM47.539 -48.795C48.158 -48.795 48.66 -49.296 48.66 -49.915C48.66 -50.534 48.158 -51.036 47.539 -51.036ZM46.747 -50.708L32.086 -36.046L33.67 -34.462L48.332 -49.123ZM32.086 -36.046C31.648 -35.609 31.648 -34.899 32.086 -34.462C32.523 -34.024 33.233 -34.024 33.67 -34.462ZM48.332 -49.123C48.769 -49.561 48.769 -50.27 48.332 -50.708C47.894 -51.145 47.185 -51.145 46.747 -50.708ZM48.332 -50.708L33.67 -65.369L32.086 -63.784L46.747 -49.123ZM33.67 -65.369C33.233 -65.806 32.523 -65.806 32.086 -65.369C31.648 -64.931 31.648 -64.222 32.086 -63.784ZM46.747 -49.123C47.185 -48.685 47.894 -48.685 48.332 -49.123C48.769 -49.561 48.769 -50.27 48.332 -50.708Z"/>
+  </g>
+ </g>
+</svg>

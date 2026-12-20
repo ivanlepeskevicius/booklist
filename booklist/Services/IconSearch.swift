@@ -1,122 +1,130 @@
 import Foundation
 import NaturalLanguage
 
-/// Icon search by meaning, not just by name. SF Symbol names are technical (`pianokeys`,
-/// `alarm.waves.left.and.right`) and Apple's keywords cover under half of them, so searching
-/// "instrument" or "clock" missed the obvious icons. Three layers, best first:
+/// Icon search by meaning, not just by name. Symbol names are terse (`tools-kitchen-2`,
+/// `device-gamepad`), so searching "food" or "games" by name alone misses the obvious icons.
+/// Three layers, best first:
 /// 1. `concepts` — a short hand-written list of everyday words (English + Spanish) → icons.
 /// 2. Name words — the symbol's own words (compound words split: `pianokeys` → piano, keys).
-/// 3. Meaning — Apple's on-device English word embedding relates the query to name words
+/// 3. Meaning — Apple's on-device English word embedding relates the query to name words and tags
 ///    ("instruments" ≈ piano, guitar; "animal" ≈ dog, tortoise) for the thousands of symbols
 ///    no list covers.
 nonisolated final class IconSearch: @unchecked Sendable {
 
     /// Everyday words → the main words of the icons they should find. Keys and values are
-    /// lowercase without accents; a value is the first word(s) of a symbol name, or a full name
-    /// with dots (`figure.stand.dress`) for one symbol and its variants (checked by
+    /// lowercase without accents; a value is the first word of a symbol name, or a full name
+    /// with dashes (`shopping-cart`) for one symbol and its variants (checked by
     /// `IconCatalogTests`). Listed order is the result order (an icon named like the word goes first).
     static let concepts: [(keys: [String], icons: [String])] = [
         (["clock", "time", "alarm", "timer", "hour", "reloj", "hora", "alarma", "temporizador"],
-         ["alarm", "clock", "deskclock", "timer", "stopwatch", "hourglass", "calendar"]),
+         ["alarm", "clock", "hourglass", "stopwatch", "calendar"]),
         (["music", "instrument", "instruments", "song", "songs", "musica", "instrumento", "instrumentos", "cancion", "canciones"],
-         ["pianokeys", "guitars", "music", "metronome", "headphones", "speaker", "radio", "waveform", "microphone"]),
+         ["piano", "guitar-pick", "music", "metronome", "headphones", "vinyl", "radio", "microphone"]),
         (["money", "cash", "finance", "finances", "bank", "savings", "dinero", "finanzas", "banco", "ahorro", "plata"],
-         ["dollarsign", "eurosign", "banknote", "creditcard", "wallet", "bitcoinsign", "sterlingsign", "yensign", "chart"]),
+         ["cash", "coin", "coins", "currency-dollar", "currency-euro", "credit-card", "wallet", "pig-money", "building-bank", "report-money"]),
         (["shopping", "shop", "store", "buy", "purchase", "compras", "comprar", "tienda"],
-         ["cart", "bag", "basket", "storefront", "creditcard", "giftcard", "tag", "handbag", "shippingbox"]),
+         ["shopping-cart", "shopping-bag", "basket", "building-store", "credit-card", "gift-card", "tag", "receipt", "discount"]),
         (["travel", "trip", "vacation", "holiday", "holidays", "viaje", "viajes", "vacaciones"],
-         ["airplane", "suitcase", "map", "globe", "tram", "bus", "ferry", "sailboat", "tent", "beach", "mountain", "car"]),
+         ["plane", "luggage", "map", "world", "train", "bus", "ship", "sailboat", "tent", "beach", "mountain", "car"]),
         (["work", "job", "office", "business", "career", "trabajo", "oficina", "negocio", "negocios"],
-         ["briefcase", "laptopcomputer", "desktopcomputer", "building", "calendar", "folder", "document", "chart", "clipboard", "printer"]),
+         ["briefcase", "device-laptop", "device-desktop", "building", "calendar", "folder", "file", "clipboard", "printer"]),
         (["food", "eat", "cooking", "cook", "kitchen", "recipe", "recipes", "comida", "cocina", "cocinar", "receta", "recetas"],
-         ["fork", "carrot", "birthday", "frying", "refrigerator", "oven", "cooktop", "takeoutbag", "fish", "mug"]),
+         ["tools-kitchen-2", "chef-hat", "carrot", "pizza", "fridge", "meat", "fish", "cup", "salad", "bread"]),
         (["drink", "drinks", "coffee", "tea", "wine", "bebida", "bebidas", "cafe", "vino"],
-         ["cup", "mug", "wineglass", "waterbottle", "takeoutbag"]),
+         ["coffee", "cup", "mug", "glass-full", "bottle", "beer"]),
         (["home", "house", "casa", "hogar"],
-         ["house", "sofa", "bed", "lamp", "chair", "door", "key", "lightbulb"]),
+         ["home", "sofa", "bed", "lamp", "armchair", "door", "key", "bulb"]),
         (["book", "books", "read", "reading", "library", "libro", "libros", "leer", "lectura", "biblioteca"],
-         ["book", "books", "text", "magazine", "newspaper", "bookmark"]),
+         ["book", "books", "notebook", "news", "bookmark"]),
         (["school", "study", "education", "learn", "learning", "university", "escuela", "colegio", "estudio", "estudiar", "educacion", "aprender", "universidad"],
-         ["graduationcap", "studentdesk", "book", "pencil", "backpack", "brain"]),
+         ["school", "backpack", "book", "pencil", "brain"]),
         (["health", "medical", "medicine", "doctor", "hospital", "salud", "medico", "medicina"],
-         ["cross", "pill", "pills", "bandage", "syringe", "stethoscope", "heart", "medical", "facemask"]),
+         ["first-aid-kit", "pill", "pills", "vaccine", "stethoscope", "heartbeat", "medical-cross", "mask"]),
         (["sport", "sports", "fitness", "gym", "exercise", "workout", "deporte", "deportes", "gimnasio", "ejercicio"],
-         ["figure", "dumbbell", "sportscourt", "soccerball", "basketball", "football", "tennisball", "baseball", "volleyball", "bicycle"]),
+         ["run", "barbell", "ball-football", "ball-basketball", "ball-tennis", "ball-baseball", "ball-volleyball", "bike", "swimming"]),
         (["animal", "animals", "pet", "pets", "animales", "mascota", "mascotas", "perro", "gato"],
-         ["dog", "cat", "pawprint", "bird", "fish", "hare", "tortoise", "ant", "ladybug", "lizard", "teddybear"]),
+         ["dog", "cat", "paw", "feather", "fish", "butterfly", "spider", "bug"]),
         (["nature", "plant", "plants", "garden", "outdoors", "naturaleza", "planta", "plantas", "jardin"],
-         ["leaf", "tree", "laurel", "mountain", "sun.max", "drop", "camera"]),
+         ["leaf", "tree", "trees", "plant", "plant-2", "flower", "seedling", "mountain"]),
         (["weather", "rain", "sun", "snow", "clima", "lluvia", "sol", "nieve"],
-         ["cloud", "sun.max", "snowflake", "umbrella", "thermometer", "wind", "tornado", "moon"]),
+         ["cloud", "sun", "snowflake", "umbrella", "temperature", "wind", "tornado", "moon"]),
         (["photo", "photos", "picture", "pictures", "camera", "image", "foto", "fotos", "camara", "imagen", "imagenes"],
-         ["photo", "camera", "film", "person"]),
+         ["photo", "camera", "movie"]),
         (["movie", "movies", "film", "video", "tv", "series", "show", "cine", "pelicula", "peliculas", "serie"],
-         ["film", "tv", "play", "video", "popcorn", "theatermasks", "movieclapper"]),
+         ["movie", "device-tv", "player-play", "video", "theater"]),
         (["game", "games", "gaming", "play", "juego", "juegos", "jugar"],
-         ["gamecontroller", "arcade", "dice", "puzzlepiece", "flag"]),
+         ["device-gamepad-2", "device-gamepad", "dice", "puzzle", "chess"]),
         (["art", "design", "drawing", "draw", "paint", "painting", "arte", "diseno", "dibujo", "dibujar", "pintura"],
-         ["paintbrush", "paintpalette", "pencil", "scribble", "eyedropper", "swatchpalette", "photo"]),
+         ["palette", "brush", "pencil", "color-picker", "photo"]),
         (["code", "coding", "programming", "developer", "tech", "technology", "computer", "codigo", "programacion", "tecnologia", "computadora", "ordenador"],
-         ["curlybraces", "laptopcomputer", "desktopcomputer", "cpu", "keyboard", "server"]),
+         ["code", "device-laptop", "device-desktop", "cpu", "keyboard", "server"]),
         (["idea", "ideas", "inspiration", "creative", "inspiracion", "creatividad"],
-         ["lightbulb", "sparkles", "star", "wand", "brain"]),
+         ["bulb", "sparkles", "star", "wand", "brain"]),
         (["love", "favorite", "favourite", "favorites", "like", "amor", "favorito", "favoritos"],
-         ["heart", "star", "hand"]),
+         ["heart", "star", "thumb-up"]),
         (["people", "person", "friends", "family", "social", "community", "personas", "persona", "amigos", "familia", "gente"],
-         ["person", "figure"]),
+         ["users", "user", "friends"]),
         (["chat", "message", "messages", "talk", "conversation", "mensaje", "mensajes", "conversacion", "hablar"],
-         ["message", "bubble", "text", "ellipsis", "phone", "envelope"]),
+         ["message", "messages", "phone", "mail"]),
         (["mail", "email", "letter", "correo", "carta"],
-         ["envelope", "paperplane", "tray"]),
+         ["mail", "send", "inbox"]),
         (["location", "place", "places", "map", "maps", "address", "ubicacion", "lugar", "lugares", "mapa", "mapas", "direccion"],
-         ["map", "mappin", "location", "globe", "signpost"]),
+         ["map", "map-pin", "world", "road-sign"]),
         (["transport", "vehicle", "vehicles", "transporte", "vehiculo", "coche", "auto", "carro"],
-         ["car", "bus", "tram", "bicycle", "scooter", "airplane", "ferry", "truck", "motorcycle"]),
+         ["car", "bus", "train", "bike", "scooter", "plane", "ship", "truck", "motorbike"]),
         (["tool", "tools", "repair", "fix", "diy", "herramienta", "herramientas", "arreglar", "reparar"],
-         ["hammer", "wrench", "screwdriver", "gearshape", "ruler"]),
+         ["hammer", "tool", "tools", "ruler"]),
         (["settings", "preferences", "configuration", "configuracion", "ajustes", "preferencias"],
-         ["gearshape", "gear", "slider", "switch"]),
+         ["settings", "adjustments", "toggle-left"]),
         (["security", "password", "passwords", "privacy", "seguridad", "contrasena", "contrasenas", "privacidad"],
-         ["lock", "key", "shield", "faceid", "touchid"]),
+         ["lock", "key", "shield", "fingerprint"]),
         (["news", "noticias", "diario", "periodico"],
-         ["newspaper", "globe", "megaphone", "antenna"]),
+         ["news", "world", "speakerphone", "antenna"]),
         (["baby", "kids", "children", "child", "bebe", "ninos", "hijos", "hijo", "hija"],
-         ["stroller", "teddybear", "figure", "birthday"]),
+         ["baby-carriage", "baby-bottle", "horse-toy", "balloon"]),
         (["party", "celebration", "birthday", "gift", "gifts", "fiesta", "cumpleanos", "regalo", "regalos", "celebracion"],
-         ["birthday", "gift", "balloon", "party", "sparkles"]),
+         ["cake", "gift", "balloon", "confetti", "sparkles"]),
         (["science", "lab", "chemistry", "ciencia", "laboratorio", "quimica"],
-         ["flask", "atom", "testtube", "brain"]),
+         ["flask", "atom", "test-pipe", "brain"]),
         (["event", "events", "date", "schedule", "agenda", "evento", "eventos", "fecha", "calendario"],
-         ["calendar", "clock", "bell"]),
+         ["calendar-event", "calendar", "clock", "bell"]),
         (["note", "notes", "write", "writing", "journal", "nota", "notas", "escribir", "apuntes", "diario"],
-         ["pencil", "document", "text", "list", "book"]),
+         ["notes", "note", "pencil", "writing", "notebook"]),
         (["todo", "task", "tasks", "checklist", "tarea", "tareas", "pendientes", "lista"],
-         ["checklist", "checkmark", "list"]),
+         ["checklist", "list-check", "checkbox"]),
         (["clothes", "fashion", "clothing", "style", "outfit", "outfits", "wardrobe", "ropa", "moda"],
-         ["tshirt", "hanger", "handbag", "shoe", "eyeglasses", "sunglasses"]),
-        // Garments SF Symbols has no icon for: the closest clothing icons (emoji have 👖 👗 🩲).
+         ["shirt", "hanger", "jacket", "shoe", "sock", "tie", "sunglasses"]),
         (["tops", "shirt", "shirts", "blouse", "blouses", "sweater", "sweaters", "hoodie", "hoodies"],
-         ["tshirt", "hanger", "jacket"]),
-        (["pants", "trousers", "jeans", "sweatpants", "shorts", "leggings", "underwear", "lingerie",
-          "socks", "pajamas"],
-         ["hanger", "tshirt"]),
+         ["shirt", "shirt-sport", "jacket", "hanger"]),
+        (["coat", "coats", "jacket", "jackets"],
+         ["jacket", "hanger"]),
+        // Garments Tabler has no icon for: the closest clothing icons (emoji have 👖 👗 🩲).
+        (["pants", "trousers", "jeans", "sweatpants", "shorts", "leggings", "underwear", "lingerie", "pajamas"],
+         ["hanger", "shirt"]),
+        (["socks"], ["sock"]),
+        (["shoes", "sneakers", "boots"], ["shoe"]),
         (["dress", "dresses", "gown", "gowns", "skirt", "skirts"],
-         ["figure.stand.dress", "hanger", "tshirt"]),
+         ["hanger", "shirt"]),
+        (["accessories", "jewelry", "jewellery", "beauty", "makeup", "cosmetics"],
+         ["diamond", "rings", "perfume", "sunglasses", "eyeglass", "crown"]),
         (["laundry", "washing", "wash"],
-         ["washer", "dryer", "tshirt", "hanger", "bubbles.and.sparkles"]),
+         ["wash", "wash-machine", "ironing", "shirt", "hanger"]),
         (["cleaning", "clean", "cleaner", "housework", "chores", "vacuum"],
-         ["bubbles.and.sparkles", "robotic.vacuum", "sparkles", "washer", "trash"]),
+         ["vacuum-cleaner", "spray", "bucket", "sparkles", "wash-machine", "trash"]),
         (["solar", "energy", "electricity", "power"],
-         ["sun.max", "bolt", "powerplug", "battery.100percent.bolt", "lightbulb"]),
+         ["solar-panel", "solar-electricity", "sun", "bolt", "plug", "battery", "bulb"]),
         (["plugin", "plugins", "vst", "vsts", "synth", "synthesizer", "daw", "audio", "production", "mixing"],
-         ["pianokeys", "dial.high", "slider.vertical.3", "waveform", "music", "hifispeaker", "headphones"]),
+         ["piano", "adjustments-horizontal", "wave-sine", "music", "device-speaker", "headphones"]),
         (["interior", "decor", "decoration", "furniture", "rug", "rugs", "carpet", "carpets"],
-         ["sofa", "lamp.floor", "curtains.open", "blinds.horizontal.closed", "chair", "cabinet", "chandelier", "paintpalette"]),
+         ["sofa", "armchair", "lamp", "bed", "door", "home"]),
         (["lighting", "lights", "lamps"],
-         ["lamp.ceiling", "lamp.floor", "lamp.desk", "lamp.table", "lightbulb", "chandelier"]),
+         ["lamp", "lamp-2", "bulb"]),
         (["phone", "call", "calls", "mobile", "telefono", "llamada", "llamadas", "movil", "celular"],
-         ["phone", "iphone", "candybarphone"]),
+         ["phone", "phone-call", "device-mobile"]),
     ]
+
+    /// Between the words of a symbol name (Tabler: `shopping-cart`).
+    static let separator: Character = "-"
 
     /// Name parts that describe a variant or decoration rather than what the icon shows.
     private static let modifiers: Set<String> = [
@@ -146,7 +154,7 @@ nonisolated final class IconSearch: @unchecked Sendable {
     /// The words that say what each symbol shows: its first name part (and the part after
     /// it, unless that's a modifier), split into words, plus Apple's keywords.
     private let mainWords: [[String]]
-    /// The first name part's words only — what the icon *is* (`figure.cross.training` is a figure).
+    /// The first name part's words only — what the icon *is* (`ball-football` is a ball).
     private let subjectWords: [[String]]
     /// Name parts minus one, capped: ranks `clock` before `clock.badge.checkmark` within a tier.
     private let complexity: [Double]
@@ -176,7 +184,7 @@ nonisolated final class IconSearch: @unchecked Sendable {
         names = symbols
         var main: [[String]] = [], all: [Set<String>] = [], subjects: [[String]] = [], complexity: [Double] = []
         for name in symbols {
-            let parts = name.split(separator: ".").map(String.init)
+            let parts = name.split(separator: Self.separator).map(String.init)
             subjects.append(split(parts[0]))
             complexity.append(Double(min(parts.count - 1, 4)))
             var words = split(parts[0])
@@ -194,7 +202,7 @@ nonisolated final class IconSearch: @unchecked Sendable {
         for concept in Self.concepts {
             for key in concept.keys {
                 // The word's own icon leads its concept: "sun" → sun before clouds.
-                let own = concept.icons.filter { $0 == key || $0.hasPrefix(key + ".") }
+                let own = concept.icons.filter { $0 == key || $0.hasPrefix(key + String(Self.separator)) }
                 let icons = own + concept.icons.filter { !own.contains($0) }
                 index[key, default: []] += icons
             }
@@ -212,7 +220,7 @@ nonisolated final class IconSearch: @unchecked Sendable {
     }
 
     /// The best rank `icons` gives symbol `i`, and how many name parts the matched entry
-    /// already spells out: 0 for a word (`sun`), 1 for `sun.max`, 2 for `figure.stand.dress`.
+    /// already spells out: 0 for a word (`shopping`), 1 for `shopping-cart`.
     private func conceptMatch(_ i: Int, _ name: String, _ icons: [String: Int]) -> (rank: Int, depth: Double)? {
         guard !icons.isEmpty else { return nil }
         var best: (rank: Int, depth: Double)?
@@ -220,10 +228,10 @@ nonisolated final class IconSearch: @unchecked Sendable {
             if let rank, rank < (best?.rank ?? .max) { best = (rank, depth) }
         }
         for word in subjectWords[i] { consider(icons[word], 0) }
-        let parts = name.split(separator: ".")
+        let parts = name.split(separator: Self.separator)
         if parts.count > 1 {
             for count in 2...parts.count {
-                consider(icons[parts.prefix(count).joined(separator: ".")], Double(count - 1))
+                consider(icons[parts.prefix(count).joined(separator: String(Self.separator))], Double(count - 1))
             }
         }
         return best
@@ -260,7 +268,7 @@ nonisolated final class IconSearch: @unchecked Sendable {
                 let score: Double
                 if let (rank, depth) = conceptMatch(i, name, conceptIcons[t]) {
                     // Hand-picked for this word: plain icons first (in list order), then variants.
-                    // A full name in the list (`sun.max`) counts as plain.
+                    // A full name in the list (`shopping-cart`) counts as plain.
                     score = (complexity[i] - depth) * 0.1 + Double(rank) * 0.005
                 } else if main.first == term {
                     score = 0.5
