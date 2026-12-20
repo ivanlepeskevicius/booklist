@@ -79,9 +79,11 @@ struct FavoriteMenuButton: View {
     }
 }
 
-/// "Watch Price" / "Stop Watching Price" for the watchable wishlist items among `targets`, shown
-/// only while price watch is on (Settings › Wishlist). Stops only when every one is watched.
-/// At most `PriceWatch.limit` items: past that, a note asks to stop watching one first.
+/// "Watch Price" / "Stop Watching Price" for the watchable wishlist items among `targets`.
+/// Shown for every wishlist item so it's easy to find: if price watch is off (Settings ›
+/// Wishlist), choosing it turns it on; a single item that can't be watched shows it greyed out
+/// with the reason. Stops only when every one is watched. At most `PriceWatch.limit` items:
+/// past that, a note asks to stop watching one first.
 struct PriceWatchMenuButton: View {
     let targets: [Bookmark]
 
@@ -89,17 +91,29 @@ struct PriceWatchMenuButton: View {
     @AppStorage(PriceWatch.enabledKey) private var priceWatchEnabled = false
 
     var body: some View {
-        let items = targets.filter(PriceWatch.canWatch)
-        if priceWatchEnabled && !items.isEmpty {
+        let wishlist = targets.filter { $0.itemType == .wishlistItem }
+        let items = wishlist.filter(PriceWatch.canWatch)
+        if !items.isEmpty {
             let allWatched = items.allSatisfy(\.isPriceWatched)
             let count = items.count == 1 ? "" : " for \(items.count) Items"
             Button {
+                if !allWatched && !priceWatchEnabled {
+                    priceWatchEnabled = true
+                    MoveNote.shared.show("Price watch is on — prices are checked every 5 days while booklist is open",
+                                         icon: "eye")
+                }
                 Self.toggle(items, allWatched: allWatched, context: modelContext)
             } label: {
                 Label(allWatched ? "Stop Watching Price\(count)" : "Watch Price\(count)",
                       systemImage: allWatched ? "eye.slash" : "eye")
             }
             .help("Checked every 5 days while booklist is open; up to \(PriceWatch.limit) items")
+        } else if wishlist.count == 1, let item = wishlist.first {
+            Button {} label: {
+                Label(item.price == nil ? "Watch Price (Add a Price First)" : "Watch Price (Shop Not Supported)",
+                      systemImage: "eye")
+            }
+            .disabled(true)
         }
     }
 

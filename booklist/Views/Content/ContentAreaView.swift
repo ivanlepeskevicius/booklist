@@ -219,6 +219,11 @@ struct ContentAreaView: View {
             .map(\.1)
         }
 
+        // Favorites: the price watchlist on top, so watched items aren't scattered among the rest.
+        if selection == .favorites {
+            result = PriceWatch.watchedFirst(result)
+        }
+
         return result
     }
 

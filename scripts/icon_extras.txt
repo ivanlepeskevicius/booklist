@@ -1,0 +1,270 @@
+# Themed sections shown first in the folder icon picker, in this order.
+#
+#   == Section title
+#   name                          a Tabler icon, or an extra defined earlier in this file
+#   name  set:file  | keywords    an extra icon: Open Symbols set + file name (without .svg),
+#                                 stored in Assets.xcassets/Extras/<name>; keywords help search
+#
+# Sets: lu = Lucide (ISC), huge = Hugeicons (MIT), ph = Phosphor (MIT),
+#       mdi = Material Design Icons by Pictogrammers (Apache 2.0), iconoir = Iconoir (MIT).
+# Outline sets (lu, huge, ph, iconoir) match Tabler; mdi icons are filled — used only where no
+# outline set has the thing (instruments, music notation, some appliances).
+
+== Music
+guitar                lu:guitar                     | acoustic strings instrument
+guitar-acoustic       mdi:guitar-acoustic           | guitar strings instrument
+guitar-electric       mdi:guitar-electric           | guitar rock strings instrument
+violin                mdi:violin                    | fiddle viola cello strings instrument
+piano
+keyboard-music        lu:keyboard-music             | synth synthesizer keys keyboard instrument
+drum                  lu:drum                       | drums percussion drumkit instrument
+saxophone             mdi:saxophone                 | sax jazz woodwind instrument
+trumpet               mdi:trumpet                   | brass horn jazz instrument
+bugle                 mdi:bugle                     | brass horn instrument
+ocarina               mdi:ocarina                   | flute wind woodwind instrument
+instrument-triangle   mdi:instrument-triangle       | triangle percussion instrument
+guitar-pick
+metronome
+amplifier             mdi:amplifier                 | amp guitar speaker
+music
+music-note            lu:music-2                    | note notation melody
+music-notes           lu:music-4                    | notes notation melody song
+clef
+clef-staff
+clef-treble           lu:clef-treble                | clef sheet notation score
+clef-bass             lu:clef-bass                  | clef sheet notation score
+clef-alto             lu:clef-alto                  | clef sheet notation score
+music-note-whole      mdi:music-note-whole          | note semibreve notation
+music-note-half       mdi:music-note-half           | note minim notation
+music-note-quarter    mdi:music-note-quarter        | note crotchet notation
+music-note-eighth     mdi:music-note-eighth         | note quaver notation
+music-note-sixteenth  mdi:music-note-sixteenth      | note semiquaver notation
+music-rest-whole      mdi:music-rest-whole          | rest notation
+music-rest-half       mdi:music-rest-half           | rest notation
+music-rest-quarter    mdi:music-rest-quarter        | rest notation
+music-rest-eighth     mdi:music-rest-eighth         | rest notation
+music-sharp           mdi:music-accidental-sharp    | sharp accidental notation
+music-flat            mdi:music-accidental-flat     | flat accidental notation
+music-natural         mdi:music-accidental-natural  | natural accidental notation
+headphones
+microphone
+microphone-stage      ph:microphone-stage           | microphone singing karaoke concert vocals
+microphone-2
+vinyl
+record-player         mdi:record-player             | turntable vinyl gramophone
+turntable             lu:turntable                  | dj vinyl record
+cassette              lu:cassette-tape              | tape mixtape
+boombox               mdi:boombox                   | stereo radio
+speaker-hifi          ph:speaker-hifi               | speaker stereo hifi
+device-speaker
+radio
+disc
+album
+playlist
+file-music
+disco-ball            ph:disco-ball                 | party dance disco
+wave-sine
+
+== Clothes & Accessories
+shirt
+long-sleeve-shirt     huge:long-sleeve-shirt        | top blouse sweater jumper
+tank-top              huge:tank-top                 | top singlet
+hoodie                ph:hoodie                     | sweatshirt jumper sweater
+jacket
+suit                  huge:suit-01                  | blazer formal tuxedo
+vest                  huge:vest                     | waistcoat gilet
+pants                 ph:pants                      | trousers jeans
+jogger-pants          huge:jogger-pants             | sweatpants joggers tracksuit trousers
+shorts                huge:shorts-pants             | pants
+dress                 huge:dress-02                 | frock sundress skirt
+gown                  huge:dress-04                 | dress ballgown evening skirt
+dress-kids            huge:dress-01                 | dress girl kids children
+underwear             huge:underpants-01            | underpants briefs boxers
+lingerie              mdi:lingerie                  | bra underwear bikini swimwear
+sock
+shirt-sport
+tie
+bow-tie               huge:bow-tie                  | bowtie formal
+apron                 huge:apron                    | cooking
+shoe
+sneaker               ph:sneaker                    | sneakers trainers running shoes
+boot                  ph:boot                       | boots shoes
+high-heel             ph:high-heel                  | heels stiletto pumps shoes
+sandals               huge:sandals                  | sandal flipflops shoes summer
+hat                   huge:hat                      | hats
+beanie                ph:beanie                     | hat winter
+cap                   ph:baseball-cap               | baseball hat
+cowboy-hat            ph:cowboy-hat                 | hat western
+scarf                 iconoir:scarf                 | scarves winter
+gloves                huge:glove                    | glove mittens winter
+hanger
+hanger-2
+wardrobe              huge:wardrobe-01              | closet armoire clothes
+handbag               ph:handbag                    | bag purse tote
+backpack
+shopping-bag
+wallet
+briefcase
+luggage
+umbrella
+eyeglass
+sunglasses
+device-watch
+necklace              huge:necklace                 | jewelry jewellery pendant
+ring                  mdi:ring                      | jewelry jewellery engagement wedding
+diamond
+crown
+perfume
+lipstick              mdi:lipstick                  | makeup cosmetics beauty
+lotion                lu:tube-lotion                | cream skincare moisturizer beauty
+makeup-brush          huge:blush-brush-01           | makeup blush cosmetics beauty
+hair-dryer            huge:hair-dryer               | hairdryer blowdryer hair beauty
+razor
+mirror                lu:mirror-round               | vanity
+
+== Home
+home
+sofa
+armchair
+rocking-chair
+bed
+bed-double            lu:bed-double                 | bed bedroom
+pillow
+lamp
+lamp-2
+lamp-floor            lu:lamp-floor                 | lamp light
+lamp-ceiling          lu:lamp-ceiling               | lamp pendant light
+lamp-desk             lu:lamp-desk                  | lamp reading light
+chandelier            mdi:chandelier                | light lighting
+curtains              huge:curtains                 | drapes blinds window
+rug                   ph:rug                        | carpet mat
+window
+door
+key
+candle
+frame
+plant
+plant-2
+plant-pot             lu:plant-pot                  | houseplant pot
+desk
+dining-table          huge:dining-table             | table dining
+bookshelf             huge:bookshelf-01             | shelf shelves books
+cabinet               huge:cabinet-01               | cupboard storage drawers
+fridge
+microwave
+oven                  huge:oven                     | bake baking
+stove                 huge:gas-stove                | hob cooktop cooker
+kettle                huge:kettle                   | tea boil
+toaster               mdi:toaster                   | toast breakfast
+coffee-maker          mdi:coffee-maker              | coffee espresso machine
+blender
+cooking-pot           lu:cooking-pot                | pot pan saucepan cooking
+plate                 huge:plate                    | dish dinner
+tools-kitchen-2
+whisk
+mug
+cup
+teapot
+glass-full
+bowl
+dishwasher            mdi:dishwasher                | dishes
+bath
+shower                lu:shower-head                | bathroom
+toilet                lu:toilet                     | wc bathroom loo
+towel                 huge:towels                   | towels bathroom
+soap                  lu:soap-dispenser-droplet     | handwash dispenser
+toothbrush            lu:toothbrush                 | teeth dental
+sink                  huge:sink-01                  | basin tap faucet
+bathroom-scale        mdi:scale-bathroom            | scale weight
+toilet-paper
+wash-machine
+tumble-dryer          mdi:tumble-dryer              | dryer laundry
+ironing
+ironing-board         mdi:iron-board                | ironing laundry
+mop                   lu:mop                        | cleaning floor
+broom                 lu:broom                      | sweep cleaning
+vacuum-cleaner
+robot-vacuum          lu:robot-vacuum               | roomba vacuum cleaning
+bucket
+air-conditioning
+heater                lu:heater                     | radiator heating warm
+fan                   lu:fan                        | cooling air
+ceiling-fan           mdi:ceiling-fan               | fan
+fireplace             mdi:fireplace                 | fire cozy hearth
+shovel
+garden-cart
+
+== Wishlist
+gift
+gift-card
+sparkles
+heart
+star
+device-mobile
+device-laptop
+device-tablet
+device-watch
+device-airpods
+headphones
+camera
+action-camera         mdi:camera-gopro              | gopro camera
+tripod                huge:camera-tripod            | camera photography
+drone
+device-gamepad-2
+device-nintendo
+handheld-console      huge:gameboy                  | gameboy console retro game
+device-tv
+device-vision-pro
+device-speaker
+teddy-bear            mdi:teddy-bear                | toy plush kids
+rocking-horse         huge:rocking-horse            | toy kids
+horse-toy
+toy-train             huge:toy-train                | toy train kids
+lego
+puzzle
+robot
+kite                  huge:kite                     | toy outdoors
+balloon
+crib                  huge:baby-bed-01              | cot baby nursery
+baby-carriage
+baby-bottle
+bike
+scooter-electric
+skateboard
+roller-skate          huge:roller-skate             | skates rollerblades
+ski                   mdi:ski                       | skiing snow
+snowboard             mdi:snowboard                 | snow
+surfboard             huge:surfboard                | surf surfing beach
+tennis-racket         huge:tennis-racket            | tennis racket
+ball-football
+ball-basketball
+golf
+dumbbell
+kettlebell            huge:kettlebell               | gym fitness
+yoga-mat              huge:yoga-mat                 | yoga mat pilates
+swimming
+tent
+camper
+fishing-rod           lu:fishing-rod                | fishing angling
+plane
+luggage
+ticket
+cake
+confetti
+party-popper          lu:party-popper               | party celebration confetti
+champagne             ph:champagne                  | celebration bubbly prosecco
+wine                  ph:wine                       | glass
+chocolate
+candy
+tulip                 ph:flower-tulip               | flower flowers bouquet
+book
+books
+palette
+needle-thread
+yarn
+perfume
+lipstick
+ring
+necklace
+handbag
+sneaker

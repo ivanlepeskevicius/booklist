@@ -600,6 +600,15 @@ struct PriceWatchTests {
         #expect(!archived.isPriceWatched && !trashed.isPriceWatched)
     }
 
+    @Test("Favorites lists watched items first, each group keeping the view's order")
+    func watchedFirst() {
+        let items = (0..<5).map { Bookmark(title: "\($0)", url: "https://shop.example/\($0)", itemType: .wishlistItem, price: "€10") }
+        items[1].priceWatchedDate = Date()
+        items[3].priceWatchedDate = Date()
+        #expect(PriceWatch.watchedFirst(items).map(\.title) == ["1", "3", "0", "2", "4"])
+        #expect(PriceWatch.watchedFirst([]).isEmpty)
+    }
+
     @Test("The Watched filter keeps only watched items, and smart folders remember it")
     func watchedFilter() throws {
         let container = try ModelContainer(for: Bookmark.self, Folder.self, booklist.Tag.self, SmartFolder.self,

@@ -7,7 +7,7 @@ import AppKit
 struct IconCatalogTests {
     let catalog = IconCatalog.shared
 
-    @Test("The bundled catalogue loads the trimmed Tabler set and the emoji")
+    @Test("The bundled catalogue loads the trimmed Tabler set, the extras and the emoji")
     func loads() {
         let symbols = Set(catalog.symbolSections.flatMap(\.items))
         let emojiCount = catalog.emojiSections.flatMap(\.items).count
@@ -15,7 +15,19 @@ struct IconCatalogTests {
         #expect(emojiCount > 1500)
         // Trimmed: outline icons only, no crossed-out "-off" variants, no brand logos.
         #expect(!symbols.contains { $0.hasSuffix("-off") || $0.hasPrefix("brand-") || $0.hasSuffix(".fill") })
-        #expect(catalog.symbolSections.first?.title == "E-commerce")   // everyday subjects first
+        // Themed sections first, then Tabler's categories with everyday subjects first.
+        #expect(catalog.symbolSections.prefix(5).map(\.title) ==
+                ["Music", "Clothes & Accessories", "Home", "Wishlist", "E-commerce"])
+        #expect(catalog.extraSymbols.count > 100)
+        #expect(catalog.extraSymbols.isSubset(of: symbols))
+    }
+
+    @Test("Ivan's gaps are filled: instruments, music notation, garments", arguments: [
+        "guitar", "violin", "saxophone", "trumpet", "drum", "clef-treble", "music-note-quarter",
+        "pants", "dress", "underwear", "high-heel", "hoodie", "scarf",
+    ])
+    func gapsFilled(_ name: String) {
+        #expect(catalog.containsSymbol(name))
     }
 
     @Test("No section lists the same icon twice (duplicate grid IDs break SwiftUI)")
@@ -39,18 +51,31 @@ struct IconCatalogTests {
     @Test("Every symbol in the catalogue is in the app's asset catalog (no blank cells in the picker)")
     func symbolsRender() {
         let all = Set(catalog.symbolSections.flatMap(\.items))
-        let blank = all.filter { FolderIcon.tablerImage($0) == nil }
+        let blank = all.filter {
+            FolderIcon.image(FolderIcon.stored($0, isExtra: catalog.extraSymbols.contains($0))) == nil
+        }
         #expect(blank.isEmpty, "\(blank.count) missing, e.g. \(blank.sorted().prefix(10))")
     }
 
-    @Test("Folder icons: Tabler icons are stored with a prefix; SF Symbols and emoji as before")
+    @Test("Folder icons: picker symbols are stored with a prefix; SF Symbols and emoji as before")
     func folderIconStorage() {
-        #expect(FolderIcon.tabler("shirt") == "tabler:shirt")
-        #expect(FolderIcon.tablerName("tabler:shirt") == "shirt")
-        #expect(FolderIcon.tablerName("folder") == nil)       // an SF Symbol from before
-        #expect(FolderIcon.tablerName("🎸") == nil)
-        #expect(FolderIcon.tablerImage("shirt") != nil)
-        #expect(FolderIcon.tablerImage("no-such-icon") == nil) // drawn as a plain folder
+        #expect(FolderIcon.stored("shirt", isExtra: false) == "tabler:shirt")
+        #expect(FolderIcon.stored("violin", isExtra: true) == "extra:violin")
+        #expect(FolderIcon.symbolName("tabler:shirt") == "shirt")
+        #expect(FolderIcon.symbolName("extra:violin") == "violin")
+        #expect(FolderIcon.symbolName("folder") == nil)       // an SF Symbol from before
+        #expect(FolderIcon.symbolName("🎸") == nil)
+        #expect(FolderIcon.image("tabler:shirt") != nil)
+        #expect(FolderIcon.image("extra:violin") != nil)
+        #expect(FolderIcon.image("tabler:violin") == nil)     // each lives in its own asset folder
+        #expect(FolderIcon.image("tabler:no-such-icon") == nil) // drawn as a plain folder
+    }
+
+    @Test("Symbol names are unique across Tabler and the extras")
+    func extrasDontShadowTabler() {
+        for name in catalog.extraSymbols {
+            #expect(NSImage(named: "Tabler/\(name)") == nil, "\(name) is in both")
+        }
     }
 
     @Test("Search matches symbol names")
@@ -117,12 +142,13 @@ struct IconCatalogTests {
         #expect(!results.contains { $0.contains("clockwise") })
     }
 
-    @Test("\"instrument\" / \"instruments\" find the piano and a guitar pick")
+    @Test("\"instrument\" / \"instruments\" find the instruments")
     func instrumentFindsPiano() {
-        for query in ["instrument", "instruments"] {
-            let results = top(query, 8)
-            #expect(results.contains("piano"), "\(query): \(results)")
-            #expect(results.contains("guitar-pick"), "\(query): \(results)")
+        for query in ["instrument", "instruments", "instrumentos"] {
+            let results = top(query, 12)
+            for instrument in ["guitar", "piano", "violin", "saxophone", "trumpet", "drum"] {
+                #expect(results.contains(instrument), "\(query): \(results)")
+            }
         }
     }
 
@@ -148,17 +174,18 @@ struct IconCatalogTests {
     func meaningLongTail() {
         #expect(catalog.searchSymbols("piano").first == "piano")
         #expect(top("animal", 60).contains("butterfly"))
-        #expect(top("sneakers", 5).contains("shoe"))
+        #expect(top("sneakers", 5).contains("sneaker"))
+        #expect(top("fiddle", 5).contains("violin"))           // an extra's own keywords
     }
 
     /// The tester's real folder names (tester: "for most of my folders there's no icon").
-    /// Each must show the expected icon among the first results; Tabler has no icon for
-    /// pants, dresses or rugs, so those get the nearest ones (hanger, sofa).
+    /// Each must show the expected icon among the first results (no icon set has a skirt,
+    /// so skirts get the dresses).
     @Test("Folder names from the tester find a fitting icon first", arguments: [
         ("Laundry", "wash"), ("Cleaning Supplies", "vacuum-cleaner"), ("Solar", "solar-panel"),
-        ("Tops", "shirt"), ("Dresses", "hanger"), ("Skirts", "hanger"),
-        ("Pants", "hanger"), ("Sweatpants", "hanger"), ("Underwear", "hanger"),
-        ("Plugins & VSTs", "piano"), ("Rugs and Carpets", "sofa"), ("Lighting", "lamp"),
+        ("Tops", "shirt"), ("Dresses", "dress"), ("Skirts", "dress"),
+        ("Pants", "pants"), ("Sweatpants", "jogger-pants"), ("Underwear", "underwear"),
+        ("Plugins & VSTs", "piano"), ("Rugs and Carpets", "rug"), ("Lighting", "lamp"),
         ("Home and Interior Design", "sofa"), ("Future Home", "home"), ("Coats", "jacket"),
         ("Clothes", "shirt"), ("Shoes", "shoe"), ("Socks", "sock"), ("Books", "book"), ("Tools", "hammer"), ("DIY", "hammer"),
     ])

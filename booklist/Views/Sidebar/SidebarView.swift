@@ -248,7 +248,7 @@ struct SidebarView: View {
                 Button {
                     folderToEdit = folder
                 } label: {
-                    Label("Rename", systemImage: "pencil")
+                    Label("Edit…", systemImage: "pencil")
                 }
 
                 Button {

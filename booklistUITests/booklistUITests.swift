@@ -678,6 +678,35 @@ final class UserFlowUITests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
     }
 
+    /// The themed sections lead the picker, and an icon from another set (the violin) can be
+    /// picked like a Tabler one. Screenshots of two sections are kept for a visual check.
+    @MainActor
+    func testIconPickerThemedSections() throws {
+        launch()
+        window.buttons["New Folder"].click()
+        let sheet = window.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "New Folder sheet didn't open")
+        sheet.buttons["Choose icon"].click()
+        let popover = app.popovers.firstMatch
+        XCTAssertTrue(popover.waitForExistence(timeout: 5), "Icon picker didn't open")
+
+        for section in ["Clothes & Accessories", "Music"] {
+            let chip = popover.buttons[section]
+            XCTAssertTrue(chip.waitForExistence(timeout: 3), "No \(section) chip\n\(popover.debugDescription)")
+            chip.click()
+            let shot = XCTAttachment(screenshot: popover.screenshot())
+            shot.name = section
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+
+        let violin = popover.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'violin' OR identifier CONTAINS[c] 'violin'")).firstMatch
+        XCTAssertTrue(violin.waitForExistence(timeout: 3), "No violin in Music\n\(popover.debugDescription)")
+        violin.click()
+        XCTAssertTrue(sheet.staticTexts["violin"].waitForExistence(timeout: 3), "Picking the violin didn't select it\n\(sheet.debugDescription)")
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     /// Favorites: a heart on a wishlist item puts it in the Favorites section and the tag bar's
     /// heart chip filters any view to favorites. Both lists are memoized, so they must refresh.
     @MainActor

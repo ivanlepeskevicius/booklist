@@ -110,6 +110,12 @@ extension PriceWatch {
         bookmark.itemType == .wishlistItem && bookmark.price != nil && isWatchable(url: bookmark.url)
     }
 
+    /// Watched items first, then the rest; each group keeps its order (the view's sort).
+    static func watchedFirst(_ bookmarks: [Bookmark]) -> [Bookmark] {
+        let watched = bookmarks.map(\.isPriceWatched)   // each SwiftData property read once
+        return zip(bookmarks, watched).filter { $0.1 }.map(\.0) + zip(bookmarks, watched).filter { !$0.1 }.map(\.0)
+    }
+
     /// Watched items still in use (archived and trashed ones aren't checked, so they don't count).
     static func watchedCount(context: ModelContext) -> Int {
         let watched = (try? context.fetch(FetchDescriptor<Bookmark>(predicate: #Predicate { $0.priceWatchedDate != nil }))) ?? []

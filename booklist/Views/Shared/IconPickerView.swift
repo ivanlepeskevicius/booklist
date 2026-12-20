@@ -3,28 +3,41 @@ import SwiftUI
 // MARK: - Helper (module-internal so FolderRowView / FolderFormView can use it)
 
 /// Returns true when `s` is an SF Symbol name (all-ASCII), false for emoji or other Unicode.
-/// Check `FolderIcon.tablerName` first: Tabler icons are ASCII too.
+/// Check `FolderIcon.symbolName` first: the picker's symbols are ASCII too.
 func isSFSymbolName(_ s: String) -> Bool {
     !s.isEmpty && s.unicodeScalars.allSatisfy(\.isASCII)
 }
 
-/// How a folder's icon is stored in `Folder.icon`: a Tabler symbol as "tabler:<name>" (the picker's
-/// symbols since 1.9 (4), drawn from Assets.xcassets/Tabler), an SF Symbol name (folders made
-/// before that keep theirs), or an emoji.
+/// How a folder's icon is stored in `Folder.icon`: one of the picker's symbols (since 1.9 (4)) as
+/// "tabler:<name>" (Assets.xcassets/Tabler) or "extra:<name>" (Assets.xcassets/Extras, icons
+/// from other sets — see scripts/icon_extras.txt), an SF Symbol name (folders made before
+/// that keep theirs), or an emoji. Symbol names are unique across both asset folders.
 enum FolderIcon {
-    static let tablerPrefix = "tabler:"
+    private static let tablerPrefix = "tabler:"
+    private static let extraPrefix = "extra:"
 
-    static func tabler(_ name: String) -> String { tablerPrefix + name }
-
-    /// "shirt" for "tabler:shirt"; nil for SF Symbols and emoji.
-    static func tablerName(_ icon: String) -> String? {
-        icon.hasPrefix(tablerPrefix) ? String(icon.dropFirst(tablerPrefix.count)) : nil
+    static func stored(_ symbol: String, isExtra: Bool) -> String {
+        (isExtra ? extraPrefix : tablerPrefix) + symbol
     }
 
-    /// The bundled image for a Tabler icon, or nil if this version doesn't have it
+    /// "Tabler/shirt" or "Extras/violin" — the image's name in the asset catalog.
+    static func assetName(_ symbol: String, isExtra: Bool) -> String {
+        (isExtra ? "Extras/" : "Tabler/") + symbol
+    }
+
+    /// "shirt" for "tabler:shirt", "violin" for "extra:violin"; nil for SF Symbols and emoji.
+    static func symbolName(_ icon: String) -> String? {
+        if icon.hasPrefix(tablerPrefix) { return String(icon.dropFirst(tablerPrefix.count)) }
+        if icon.hasPrefix(extraPrefix) { return String(icon.dropFirst(extraPrefix.count)) }
+        return nil
+    }
+
+    /// The bundled image for a stored symbol, or nil if this version doesn't have it
     /// (chosen with a newer version on another Mac, then synced).
-    static func tablerImage(_ name: String) -> Image? {
-        NSImage(named: "Tabler/\(name)") == nil ? nil : Image("Tabler/\(name)")
+    static func image(_ icon: String) -> Image? {
+        guard let name = symbolName(icon) else { return nil }
+        let asset = assetName(name, isExtra: icon.hasPrefix(extraPrefix))
+        return NSImage(named: asset) == nil ? nil : Image(asset)
     }
 }
 
@@ -35,8 +48,8 @@ struct FolderIconImage: View {
     var color: Color = .primary
 
     var body: some View {
-        if let name = FolderIcon.tablerName(icon) {
-            (FolderIcon.tablerImage(name) ?? Image(systemName: "folder"))
+        if FolderIcon.symbolName(icon) != nil {
+            (FolderIcon.image(icon) ?? Image(systemName: "folder"))
                 .foregroundStyle(color)
         } else if icon.isEmpty || isSFSymbolName(icon) {
             // A symbol from a newer macOS (chosen on another Mac, then synced) would draw nothing.
@@ -80,7 +93,7 @@ struct IconPickerView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(selectedIcon.isEmpty ? "folder" : (FolderIcon.tablerName(selectedIcon) ?? selectedIcon))
+                Text(selectedIcon.isEmpty ? "folder" : (FolderIcon.symbolName(selectedIcon) ?? selectedIcon))
                     .font(.callout)
                 Text("Tap the icon to change")
                     .font(.caption)
@@ -89,7 +102,7 @@ struct IconPickerView: View {
         }
     }
 
-    /// Folder-friendly picks shown first, above the full catalogue (Tabler names).
+    /// Folder-friendly picks shown first, above the full catalogue (picker symbol names).
     static let suggestedSymbols = [
         "folder", "archive", "file", "bookmark", "star", "heart", "tag", "flag",
         "pin", "home", "briefcase", "shopping-cart", "shopping-bag", "gift", "book", "school",
@@ -116,7 +129,7 @@ private enum PickerMode: String, CaseIterable {
 // MARK: - Grid cell identity
 
 /// A grid cell keyed by section + value. The same symbol can sit in several sections
-/// (Suggested, and Apple lists e.g. "camera.filters" under both Camera & Photos and Editing),
+/// (Suggested, a themed section like Music, and its Tabler category),
 /// and a LazyVGrid needs IDs unique across *all* its sections, not just within one.
 private struct GridCell<Value: Hashable>: Identifiable {
     let section: String
@@ -284,9 +297,10 @@ private struct IconGridPopover: View {
     }
 
     private func symbolCell(_ symbol: String) -> some View {
-        let isSelected = FolderIcon.tablerName(selectedIcon) == symbol
+        let isSelected = FolderIcon.symbolName(selectedIcon) == symbol
+        let isExtra = catalog.extraSymbols.contains(symbol)
         return Button {
-            selectedIcon = FolderIcon.tabler(symbol)
+            selectedIcon = FolderIcon.stored(symbol, isExtra: isExtra)
             search = ""
             onSelect()
         } label: {
@@ -295,7 +309,7 @@ private struct IconGridPopover: View {
                     .fill(isSelected ? Color.accentColor.opacity(0.15) : Color.clear)
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
-                Image("Tabler/\(symbol)")
+                Image(FolderIcon.assetName(symbol, isExtra: isExtra))
                     .font(.system(size: 18))
                     .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
             }
